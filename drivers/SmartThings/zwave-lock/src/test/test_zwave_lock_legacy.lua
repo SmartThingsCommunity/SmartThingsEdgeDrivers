@@ -589,7 +589,7 @@ test.register_message_test(
     {
       channel = "capability",
       direction = "send",
-      message = mock_device:generate_test_message("main", capabilities.lock.lock.locked({data={method="manual"}}))
+      message = mock_device:generate_test_message("main", capabilities.lock.lock.locked({data={method="keypad"}}))
     },
     {
       channel = "zwave",
@@ -602,7 +602,7 @@ test.register_message_test(
     {
       channel = "capability",
       direction = "send",
-      message = mock_device:generate_test_message("main", capabilities.lock.lock.locked({data={method="keypad"}}))
+      message = mock_device:generate_test_message("main", capabilities.lock.lock.locked({data={method="manual"}}))
     },
     {
       channel = "zwave",
