@@ -49,7 +49,8 @@ local function alarm_report_handler(driver, device, cmd)
     end
   elseif (alarm_type == 21) then
     event = capabilities.lock.lock.locked()
-    event.data = {method = (cmd.args.alarm_level == 2) and METHOD.MANUAL or METHOD.KEYPAD}
+    -- alarm level 2: one-touch lock from the exterior keypad; otherwise thumb-turn or key
+    event.data = {method = (cmd.args.alarm_level == 2) and METHOD.KEYPAD or METHOD.MANUAL}
   elseif (alarm_type == 22) then
     event = capabilities.lock.lock.unlocked()
     event.data = {method = METHOD.MANUAL}
