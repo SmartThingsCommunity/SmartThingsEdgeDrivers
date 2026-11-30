@@ -65,8 +65,20 @@ local mock_device_regulator = test.mock_device.build_test_zwave_device(
   }
 )
 
+local mock_device_load = test.mock_device.build_test_zwave_device(
+  {
+    profile = t_utils.get_profile_definition("heatit-ztrm6-thermostat.yml"),
+    zwave_endpoints = thermostat_endpoints,
+    zwave_manufacturer_id = 0x019B,
+    zwave_product_type = 0x0030,
+    zwave_product_id = 0x3001,
+    preferences = { loadSize = 5 },
+  }
+)
+
 local function test_init()
   test.mock_device.add_test_device(mock_device)
+  test.mock_device.add_test_device(mock_device_load)
   test.mock_device.add_test_device(mock_device_extra_temp)
   test.mock_device.add_test_device(mock_device_regulator)
 end
@@ -949,6 +961,65 @@ test.register_message_test(
       }))
     }}
   }
+)
+
+test.register_coroutine_test(
+  "Sensor mode A2F uses the external sensor as main temperature",
+  function()
+    test.socket.zwave:__queue_receive({
+      mock_device.id, zw_test_utilities.zwave_test_build_receive_command(Configuration:Report({
+        parameter_number = 2, size = 1, configuration_value = 4
+      }))
+    })
+    mock_device:expect_metadata_update({profile = "heatit-ztrm6-thermostat"})
+    test.socket.zwave:__expect_send(zw_test_utilities.zwave_test_build_send_command(
+      mock_device, SensorMultilevel:Get({}, {dst_channels = {3}})
+    ))
+    test.wait_for_events()
+    test.socket.zwave:__queue_receive({mock_device.id, SensorMultilevel:Report({sensor_type = SensorMultilevel.sensor_type.TEMPERATURE, scale = 0, sensor_value = 23}
+      , { encap = zw.ENCAP.AUTO, src_channel = 3, dst_channels = {} }) })
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main", capabilities.temperatureMeasurement.temperature({ value = 23, unit = "C" })))
+  end
+)
+
+test.register_coroutine_test(
+  "Sensor mode F requests the floor sensor",
+  function()
+    test.socket.zwave:__queue_receive({
+      mock_device.id, zw_test_utilities.zwave_test_build_receive_command(Configuration:Report({
+        parameter_number = 2, size = 1, configuration_value = 0
+      }))
+    })
+    mock_device:expect_metadata_update({profile = "heatit-ztrm6-thermostat"})
+    test.socket.zwave:__expect_send(zw_test_utilities.zwave_test_build_send_command(
+      mock_device, SensorMultilevel:Get({}, {dst_channels = {4}})
+    ))
+  end
+)
+
+test.register_coroutine_test(
+  "Load size overrides measured power while heating and idle",
+  function()
+    test.socket.zwave:__queue_receive({mock_device_load.id, zw_test_utilities.zwave_test_build_receive_command(
+      ThermostatOperatingState:Report({operating_state = ThermostatOperatingState.operating_state.HEATING}))})
+    test.socket.capability:__expect_send(mock_device_load:generate_test_message("main",
+      capabilities.thermostatOperatingState.thermostatOperatingState.heating()))
+    test.wait_for_events()
+    test.socket.zwave:__queue_receive({mock_device_load.id, zw_test_utilities.zwave_test_build_receive_command(
+      Meter:Report({scale = Meter.scale.electric_meter.WATTS, meter_value = 0}))})
+    test.socket.capability:__expect_send(mock_device_load:generate_test_message("main",
+      capabilities.powerMeter.power({value = 500, unit = "W"})))
+    test.wait_for_events()
+    test.socket.zwave:__queue_receive({mock_device_load.id, zw_test_utilities.zwave_test_build_receive_command(
+      ThermostatOperatingState:Report({operating_state = ThermostatOperatingState.operating_state.IDLE}))})
+    test.socket.capability:__expect_send(mock_device_load:generate_test_message("main",
+      capabilities.thermostatOperatingState.thermostatOperatingState.idle()))
+    test.wait_for_events()
+    test.socket.zwave:__queue_receive({mock_device_load.id, zw_test_utilities.zwave_test_build_receive_command(
+      Meter:Report({scale = Meter.scale.electric_meter.WATTS, meter_value = 0}))})
+    test.socket.capability:__expect_send(mock_device_load:generate_test_message("main",
+      capabilities.powerMeter.power({value = 0, unit = "W"})))
+  end
 )
 
 test.run_registered_tests()
