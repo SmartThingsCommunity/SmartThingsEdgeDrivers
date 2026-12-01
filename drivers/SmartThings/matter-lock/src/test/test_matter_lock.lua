@@ -6,6 +6,10 @@ local test = require "integration_test"
 local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 
 local mock_device_record = {
   profile = t_utils.get_profile_definition("lock-without-codes.yml"),
@@ -265,7 +269,7 @@ test.register_message_test(
   }
 )
 
-local DlAlarmCode = clusters.DoorLock.types.DlAlarmCode
+local DlAlarmCode = clusters.DoorLock.types.AlarmCodeEnum
 test.register_message_test(
   "Handle DoorLockAlarm event from Matter device.", {
     {
@@ -335,8 +339,8 @@ test.register_message_test(
 )
 
 local lock_operation_event = {
-  lock_operation_type = clusters.DoorLock.types.DlLockOperationType.UNLOCK,
-  operation_source = clusters.DoorLock.types.DlOperationSource.MANUAL,
+  lock_operation_type = clusters.DoorLock.types.LockOperationTypeEnum.UNLOCK,
+  operation_source = clusters.DoorLock.types.OperationSourceEnum.MANUAL,
 }
 test.register_message_test(
   "Handle clear tamper alert detection.", {
