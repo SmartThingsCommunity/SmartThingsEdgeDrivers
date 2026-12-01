@@ -10,7 +10,7 @@ local lock_utils = require "lock_utils"
 local lock_sync = require "lock_sync"
 
 local version = require "version"
-if version.api < 10 then
+if version.api < 11 then
   clusters.DoorLock = require "DoorLock"
 end
 
@@ -662,11 +662,12 @@ local function handle_battery_percent_remaining(driver, device, ib, response)
 end
 
 local function handle_battery_charge_level(driver, device, ib, response)
-  if ib.data.value == PowerSource.types.BatChargeLevelEnum.OK then
+  local BatChargeLevelEnum = version.api < 10 and PowerSource.types.BatChargeLevel or PowerSource.types.BatChargeLevelEnum
+  if ib.data.value == BatChargeLevelEnum.OK then
     device:emit_event(capabilities.batteryLevel.battery.normal())
-  elseif ib.data.value == PowerSource.types.BatChargeLevelEnum.WARNING then
+  elseif ib.data.value == BatChargeLevelEnum.WARNING then
     device:emit_event(capabilities.batteryLevel.battery.warning())
-  elseif ib.data.value == PowerSource.types.BatChargeLevelEnum.CRITICAL then
+  elseif ib.data.value == BatChargeLevelEnum.CRITICAL then
     device:emit_event(capabilities.batteryLevel.battery.critical())
   end
 end
@@ -2379,7 +2380,7 @@ local function handle_clear_year_day_schedule(driver, device, command)
 end
 
 local function alarm_event_handler(driver, device, ib, response)
-  local DlAlarmCode = DoorLock.types.DlAlarmCode
+  local DlAlarmCode = DoorLock.types.AlarmCodeEnum
   local alarm_code = ib.data.elements.alarm_code
   if alarm_code.value == DlAlarmCode.LOCK_JAMMED then
     device:emit_event(capabilities.lockAlarm.alarm.unableToLockTheDoor({state_change = true}))
