@@ -10,7 +10,7 @@ components:
   - id: switch
     version: 1
   categories:
-    - name: SmokeDetector
+    - name: Switch
 - id: appliancePower
   label: "Appliance Power"
   capabilities:
