@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local cluster_base = require "st.matter.cluster_base"
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
@@ -34,11 +37,6 @@ function NumberOfAliroEndpointKeysSupported:subscribe(device, endpoint_id)
   )
 end
 
-function NumberOfAliroEndpointKeysSupported:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
 function NumberOfAliroEndpointKeysSupported:build_test_report_data(
   device,
   endpoint_id,
@@ -61,6 +59,11 @@ function NumberOfAliroEndpointKeysSupported:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
 
   return data
+end
+
+function NumberOfAliroEndpointKeysSupported:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
 end
 
 setmetatable(NumberOfAliroEndpointKeysSupported, {__call = NumberOfAliroEndpointKeysSupported.new_value, __index = NumberOfAliroEndpointKeysSupported.base_type})
