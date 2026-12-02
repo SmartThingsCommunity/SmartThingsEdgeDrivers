@@ -77,11 +77,11 @@ function CapabilityHandlers.delete_user(driver, device, command)
     -- Set busy state with the full user+credential context BEFORE injecting.
     -- Injected capability commands are schema-validated, so extra args like userIndex
     -- would be stripped. By setting device fields here we preserve the full context.
-    lock_utils.set_busy_state(device, consts.LOCK_USERS.DELETE, {
+    lock_utils.begin_operation(device, consts.LOCK_USERS.DELETE, {
       userIndex       = command.args.userIndex,
       credentialIndex = associated_credential.credentialIndex,
       credentialType  = consts.CRED_TYPE_PIN,
-    })
+    }, associated_credential.credentialIndex)
     driver:inject_capability_command(device, {
       capability = capabilities.lockCredentials.ID,
       command    = capabilities.lockCredentials.commands.deleteCredential.NAME,
@@ -106,7 +106,7 @@ function CapabilityHandlers.delete_all_users(driver, device, command)
   end
   -- Set busy state with DELETE_ALL context BEFORE injecting so the response handler
   -- knows to clear both tables and emit results for both capabilities.
-  lock_utils.set_busy_state(device, consts.LOCK_USERS.DELETE_ALL, {})
+  lock_utils.begin_operation(device, consts.LOCK_USERS.DELETE_ALL, {}, lock_utils.delete_all_probe_index(device))
   driver:inject_capability_command(device, {
     capability = capabilities.lockCredentials.ID,
     command    = capabilities.lockCredentials.commands.deleteAllCredentials.NAME,
@@ -148,12 +148,12 @@ function CapabilityHandlers.add_credential(driver, device, command)
   local cred_index = tables.next_index(device, "credentials")
 
   -- Set busy state and attempt to set the PIN on-device.
-  lock_utils.set_busy_state(device, consts.LOCK_CREDENTIALS.ADD, {
+  lock_utils.begin_operation(device, consts.LOCK_CREDENTIALS.ADD, {
     userIndex       = user_index,
     credentialIndex = cred_index,
     credentialType  = command.args.credentialType,
     credentialName  = command.args.credentialName,
-  })
+  }, cred_index)
   device:send(UserCode:Set({
     user_identifier = cred_index,
     user_code = command.args.credentialData,
@@ -185,12 +185,12 @@ function CapabilityHandlers.update_credential(driver, device, command)
     return
   end
 
-  lock_utils.set_busy_state(device, consts.LOCK_CREDENTIALS.UPDATE, {
+  lock_utils.begin_operation(device, consts.LOCK_CREDENTIALS.UPDATE, {
     userIndex       = command.args.userIndex,
     credentialIndex = command.args.credentialIndex,
     credentialType  = command.args.credentialType,
     credentialName  = command.args.credentialName,
-  })
+  }, command.args.credentialIndex)
   device:send(UserCode:Set({
     user_identifier = command.args.credentialIndex,
     user_code = command.args.credentialData,
@@ -203,7 +203,7 @@ local function refuse_programming_credential_delete(device, injected_by_delete_u
   device.log.warn("ignoring deleteCredential for a programming code, it cannot be deleted")
   if injected_by_delete_user then
     lock_utils.emit_command_result(device, capabilities.lockUsers, consts.LOCK_USERS.DELETE, consts.COMMAND_RESULT.FAILURE)
-    lock_utils.clear_busy_state(device)
+    lock_utils.finish_operation(device)
   end
   lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.DELETE, consts.COMMAND_RESULT.FAILURE)
 end
@@ -216,9 +216,10 @@ function CapabilityHandlers.delete_credential(driver, device, command)
   end
 
   local credential_index
-  if device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS) == consts.LOCK_USERS.DELETE then
-    -- Injected by deleteUser; busy state was already set with the full LOCK_USERS.DELETE context.
-    local credential_args = device:get_field(consts.DRIVER_STATE.CREDENTIAL_ARGS_IN_USE) or {}
+  local pending_command = lock_utils.pending_command(device)
+  if pending_command == consts.LOCK_USERS.DELETE then
+    -- Injected by deleteUser; the operation was already begun with the full LOCK_USERS.DELETE context.
+    local credential_args = lock_utils.pending_args(device)
     if lock_utils.is_programming_user(device, credential_args.userIndex) then
       refuse_programming_credential_delete(device, true)
       return
@@ -238,11 +239,11 @@ function CapabilityHandlers.delete_credential(driver, device, command)
       refuse_programming_credential_delete(device, false)
       return
     end
-    lock_utils.set_busy_state(device, consts.LOCK_CREDENTIALS.DELETE, {
+    lock_utils.begin_operation(device, consts.LOCK_CREDENTIALS.DELETE, {
       credentialIndex = command.args.credentialIndex,
       credentialType  = command.args.credentialType,
       userIndex       = found_cred.userIndex,
-    })
+    }, command.args.credentialIndex)
     credential_index = command.args.credentialIndex
   end
 
@@ -253,35 +254,25 @@ function CapabilityHandlers.delete_credential(driver, device, command)
 end
 
 function CapabilityHandlers.delete_all_credentials(driver, device, command)
-  local cmd_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
-
-  local send_clear_commands = function()
-    -- User Identifier 0 with status AVAILABLE tells the lock to clear every user code slot. A lock with a
-    -- programming code (Yale) keeps it, so the programming entries are kept in state below.
-    device:send(UserCode:Set({
-      user_identifier = 0,
-      user_id_status = UserCode.user_id_status.AVAILABLE
-    }))
-    -- Delayed cleanup: ensure all tables are cleared after the lock has processed the command
-    device.thread:call_with_delay(4, function()
-      if cmd_in_progress == consts.LOCK_USERS.DELETE_ALL then
-        lock_utils.delete_all_non_programming_entries(device, "users")
-        lock_utils.emit_command_result(device, capabilities.lockUsers, consts.LOCK_USERS.DELETE_ALL, consts.COMMAND_RESULT.SUCCESS)
-      end
-      lock_utils.delete_all_non_programming_entries(device, "credentials")
-      lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.DELETE_ALL, consts.COMMAND_RESULT.SUCCESS)
-      lock_utils.clear_busy_state(device)
-    end)
+  -- Injected by deleteAllUsers, which already began the operation with the LOCK_USERS.DELETE_ALL context.
+  local injected = lock_utils.pending_command(device) == consts.LOCK_USERS.DELETE_ALL
+  if not injected then
+    if lock_utils.is_device_busy(device) then
+      lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.DELETE_ALL, consts.COMMAND_RESULT.BUSY)
+      return
+    end
+    lock_utils.begin_operation(device, consts.LOCK_CREDENTIALS.DELETE_ALL, command.args,
+      lock_utils.delete_all_probe_index(device))
   end
 
-  if cmd_in_progress == consts.LOCK_USERS.DELETE_ALL then
-    -- Injected by deleteAllUsers; busy state was already set with LOCK_USERS.DELETE_ALL context.
-    send_clear_commands()
-  elseif lock_utils.is_device_busy(device) then
-    lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.DELETE_ALL, consts.COMMAND_RESULT.BUSY)
-  else
-    lock_utils.set_busy_state(device, consts.LOCK_CREDENTIALS.DELETE_ALL, command.args)
-    send_clear_commands()
+  -- User Identifier 0 with status AVAILABLE tells the lock to clear every user code slot.
+  device:send(UserCode:Set({
+    user_identifier = 0,
+    user_id_status = UserCode.user_id_status.AVAILABLE
+  }))
+  -- With no credential to read back there is nothing the lock could contradict, so the clear is taken as done.
+  if lock_utils.pending_operation(device).probe_index == nil then
+    lock_utils.complete_delete_all(device, true)
   end
 end
 

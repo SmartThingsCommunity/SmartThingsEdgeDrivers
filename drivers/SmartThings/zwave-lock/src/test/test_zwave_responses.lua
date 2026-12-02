@@ -76,8 +76,7 @@ test.set_test_init_function(test_init)
 test.register_coroutine_test(
   "user_code_report: sync advances to next code slot when slot is occupied",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 1, {})
 
     -- Receive UserCode:Report for slot 1 (occupied)
@@ -120,8 +119,7 @@ test.register_coroutine_test(
   "user_code_report: sync completes when the last slot is reached",
   function()
     -- get_max_entries defaults to 20 when the attribute is missing
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 20, {})
 
     test.socket.zwave:__queue_receive({
@@ -151,7 +149,7 @@ test.register_coroutine_test(
 
     assert(mock_device:get_field(constants.SYNC.CODE_INDEX) == nil,
       "CODE_INDEX must be nil after sync completes")
-    assert(mock_device:get_field(constants.DRIVER_STATE.BUSY) == false,
+    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil,
       "BUSY must be false after sync completes")
     assert(mock_device:get_field(constants.SYNC.CODES_SYNCED) == constants.SYNC.CODES_SYNC_VERSION,
       "CODES_SYNCED must record the completed sync version")
@@ -164,8 +162,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "user_code_report: sync does not end early on non-available, non-occupied slots",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 1, {})
 
     -- more than 5 consecutive "disabled" slots must not count as unoccupied
@@ -218,8 +215,7 @@ test.register_coroutine_test(
     assert(mock_device.persistent_store[constants.SYNC.CODE_INDEX_VERSION] == constants.SYNC.CODES_SYNC_VERSION)
 
     -- reset shared device state
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, false, {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, nil, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, nil, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, nil, { persist = true })
     mock_device:set_field(constants.SYNC.CODE_INDEX_VERSION, nil, { persist = true })
   end
@@ -231,8 +227,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "sync_device_state: does nothing while the device is busy",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.LOCK_CREDENTIALS.ADD, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -244,8 +239,7 @@ test.register_coroutine_test(
     assert(mock_device:get_field(constants.SYNC.CODE_INDEX) == nil, "sync must not start while busy")
 
     -- reset shared device state
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, false, {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, nil, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, nil, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, nil, { persist = true })
     mock_device:set_field(constants.SYNC.CODE_INDEX_VERSION, nil, { persist = true })
   end
@@ -258,8 +252,7 @@ test.register_coroutine_test(
   "user_code_report: sync on a Yale reads the programming code slot when it completes",
   function()
     yale_mock_device:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, {})
-    yale_mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    yale_mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    yale_mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     yale_mock_device:set_field(constants.SYNC.CODE_INDEX, 20, {})
 
     test.socket.zwave:__queue_receive({ yale_mock_device.id, UserCode:Report({
@@ -570,8 +563,7 @@ test.register_coroutine_test(
 
 -- clear the sync state the tests below leave on the shared mock device
 local function reset_sync_state()
-  mock_device:set_field(constants.DRIVER_STATE.BUSY, false, {})
-  mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, nil, {})
+  mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, nil, {})
   mock_device:set_field(constants.SYNC.CODE_INDEX, nil, { persist = true })
   mock_device:set_field(constants.SYNC.CODE_INDEX_VERSION, nil, { persist = true })
   mock_device:set_field(constants.SYNC.CONSECUTIVE_UNOCCUPIED_CODES, nil, {})
@@ -581,8 +573,7 @@ end
 test.register_coroutine_test(
   "user_code_report: sync ignores a report for an index that was already processed",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 3, {})
 
     -- a late, duplicate report for slot 2: no credential is added and no request is sent
@@ -607,8 +598,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "user_code_report: sync treats a report for an unexpected index as an unoccupied slot and continues",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 3, {})
 
     -- an occupied report for slot 5 while waiting on slot 3: no credential is recorded at slot 3
@@ -637,8 +627,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "user_code_report: persists the sync code index while sync is in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 1, {})
 
     -- unoccupied slot: no credential events, just advance to the next index
@@ -667,8 +656,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "user_code_report: clears the consecutive unoccupied counter when the sync completes",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 6, { persist = true })
     mock_device:set_field(constants.SYNC.CONSECUTIVE_UNOCCUPIED_CODES, 5, {})
 
@@ -693,8 +681,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "sync_device_state: retries a stalled sync once the busy window has expired",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time() - 60, {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time() - 60, token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 4, { persist = true })
     mock_device:set_field(constants.SYNC.CODE_INDEX_VERSION, constants.SYNC.CODES_SYNC_VERSION, { persist = true })
 
@@ -711,6 +698,44 @@ test.register_coroutine_test(
       UserCode:Get({ user_identifier = 4 }):build_test_tx(mock_device.id)
     )
     test.wait_for_events()
+    reset_sync_state()
+  end,
+  {
+    min_api_version = 15
+  }
+)
+
+test.register_coroutine_test(
+  "sync_device_state: resends the Get once when the lock does not answer, then ends the sync without a result",
+  function()
+    -- refresh schedules a delayed sync attempt
+    test.timer.__create_and_queue_test_time_advance_timer(15, "oneshot")
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.refresh.ID, command = "refresh", args = {} },
+    })
+    expect_refresh_reads()
+    test.wait_for_events()
+
+    -- the sync starts at 15 s and its probe wait is created then, so its test timer is queued just before
+    test.mock_time.advance_time(14)
+    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(1)
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    -- no report: after BUSY_TIMEOUT the same Get is sent again
+    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 2)
+    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(1)
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    -- still no report: the sync stops (no command result), keeping its persisted index to resume from
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.wait_for_events()
+    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(constants.SYNC.CODE_INDEX) == 1)
     reset_sync_state()
   end,
   {

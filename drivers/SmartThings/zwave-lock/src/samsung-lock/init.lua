@@ -9,6 +9,7 @@ local UserCode = (require "st.zwave.CommandClass.UserCode")({version=1})
 local access_control_event = Notification.event.access_control
 
 local consts          = require "lock_utils.constants"
+local lock_utils      = require "lock_utils.utils"
 local tables          = require "lock_utils.tables"
 local zwave_handlers  = require "lock_handlers.zwave_responses"
 
@@ -19,8 +20,8 @@ local function notification_report_handler(self, device, cmd)
     if event_code == access_control_event.AUTO_LOCK_NOT_FULLY_LOCKED_OPERATION then
       event = capabilities.lock.lock.unlocked()
     elseif event_code == access_control_event.NEW_USER_CODE_ADDED then
-      local credential_args = device:get_field(consts.DRIVER_STATE.CREDENTIAL_ARGS_IN_USE)
-      local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+      local credential_args = lock_utils.pending_args(device)
+      local command_in_progress = lock_utils.pending_command(device)
       if command_in_progress == consts.LOCK_CREDENTIALS.ADD and credential_args ~= nil then
         device:send(UserCode:Get({ user_identifier = credential_args.credentialIndex }))
         return

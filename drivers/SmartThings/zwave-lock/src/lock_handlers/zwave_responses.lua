@@ -28,7 +28,7 @@ function ZwaveHandlers.user_code_report(driver, device, cmd)
   local user_id_status = cmd.args.user_id_status
 
   -- cached values from capability command
-  local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+  local command_in_progress = lock_utils.pending_command(device)
 
   -- Determine boolean states of user code slot
   local user_code_occupied = lock_utils.is_code_occupied(cmd)
@@ -54,7 +54,7 @@ function ZwaveHandlers.user_code_report(driver, device, cmd)
     if command_in_progress == consts.LOCK_CREDENTIALS.ADD then
       lock_utils.emit_command_result(device, capabilities.lockCredentials,
         consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.FAILURE)
-      lock_utils.clear_busy_state(device)
+      lock_utils.finish_operation(device)
     elseif command_in_progress == consts.LOCK_CREDENTIALS.DELETE or tables.find_entry(device, "credentials", credential_index) then
       lock_utils.delete_credential_report_helper(device, credential_index)
     end
@@ -80,15 +80,20 @@ function ZwaveHandlers.user_code_event_handler(driver, device, cmd)
   local credential_index = tonumber(lock_utils.get_code_id_from_notification_event(
     cmd.args.event_parameter, cmd.args.v1_alarm_level))
   -- cached value from capability event, if applicable
-  local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+  local command_in_progress = lock_utils.pending_command(device)
   -- This type includes many lock-related events, way too many to list,
   -- including user code changes and door operations
   local access_control_event = Notification.event.access_control
 
   if event == access_control_event.ALL_USER_CODES_DELETED then
-    -- Deleting all user codes does not affect the programming code.
-    lock_utils.delete_all_non_programming_entries(device, "credentials")
-    lock_utils.delete_all_non_programming_entries(device, "users")
+    if command_in_progress == consts.LOCK_CREDENTIALS.DELETE_ALL or command_in_progress == consts.LOCK_USERS.DELETE_ALL then
+      -- confirms the delete-all in progress; this also clears the tables
+      lock_utils.complete_delete_all(device)
+    else
+      -- Deleting all user codes does not affect the programming code.
+      lock_utils.delete_all_non_programming_entries(device, "credentials")
+      lock_utils.delete_all_non_programming_entries(device, "users")
+    end
 
   elseif event == access_control_event.SINGLE_USER_CODE_DELETED then
     lock_utils.delete_credential_report_helper(device, credential_index)
@@ -101,14 +106,14 @@ function ZwaveHandlers.user_code_event_handler(driver, device, cmd)
     if command_in_progress == consts.LOCK_CREDENTIALS.UPDATE then
       lock_utils.emit_command_result(device, capabilities.lockCredentials,
         consts.LOCK_CREDENTIALS.UPDATE, consts.COMMAND_RESULT.SUCCESS)
-      lock_utils.clear_busy_state(device)
+      lock_utils.finish_operation(device)
     end
 
   elseif event == access_control_event.NEW_USER_CODE_NOT_ADDED_DUE_TO_DUPLICATE_CODE then
     if command_in_progress then
       lock_utils.emit_command_result(device, capabilities.lockCredentials,
         consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.DUPLICATE)
-      lock_utils.clear_busy_state(device)
+      lock_utils.finish_operation(device)
     end
   end
 end

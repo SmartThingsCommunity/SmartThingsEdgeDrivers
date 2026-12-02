@@ -82,11 +82,11 @@ local function alarm_report_handler(driver, device, cmd)
 
   elseif (alarm_type == 34 or alarm_type == 113) then
     -- duplicate lock code. Log duplicate error
-    local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+    local command_in_progress = lock_utils.pending_command(device)
     if command_in_progress then
       lock_utils.emit_command_result(device, capabilities.lockCredentials,
         command_in_progress, consts.COMMAND_RESULT.DUPLICATE)
-      lock_utils.clear_busy_state(device)
+      lock_utils.finish_operation(device)
     end
 
   elseif (alarm_type == 130) then

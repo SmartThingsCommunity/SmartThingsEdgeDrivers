@@ -43,15 +43,15 @@ end
 -- True if an update of the programming code is waiting on the lock. The lock confirms it like any other
 -- credential, so its reports go to the generic handlers.
 local function is_programming_change_in_progress(device)
-  local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
-  local credential_args = device:get_field(consts.DRIVER_STATE.CREDENTIAL_ARGS_IN_USE) or {}
+  local command_in_progress = lock_utils.pending_command(device)
+  local credential_args = lock_utils.pending_args(device) or {}
   return command_in_progress == consts.LOCK_CREDENTIALS.UPDATE and
     is_programming_credential(device, credential_args.credentialIndex)
 end
 
 local function user_code_report(driver, device, cmd)
   local credential_index = cmd.args.user_identifier
-  local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+  local command_in_progress = lock_utils.pending_command(device)
   local occupied = lock_utils.is_code_occupied(cmd)
 
   -- The generic sync handler treats a report for any other index as an empty slot and moves on, which would skip
@@ -75,7 +75,7 @@ local function user_code_report(driver, device, cmd)
   end
 
   zwave_handlers.user_code_report(driver, device, cmd)
-  if syncing and device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS) ~= consts.SYNC.CODES_FROM_LOCK then
+  if syncing and lock_utils.pending_command(device) ~= consts.SYNC.CODES_FROM_LOCK then
     -- the sync is finished. The programming code slot is outside the lock's user code slots, so it is read separately.
     yale_programming_code.read_programming_code(device)
   end
