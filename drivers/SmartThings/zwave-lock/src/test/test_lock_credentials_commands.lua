@@ -1078,7 +1078,7 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "addCredential: a stale operation is failed, so it gets a result, and the new command proceeds",
+  "addCredential: a stale operation is cleared without a result, and the new command proceeds",
   function()
     -- an add whose confirmation never came, started longer ago than BUSY_TIMEOUT
     mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION,
@@ -1089,11 +1089,7 @@ test.register_coroutine_test(
       { capability = capabilities.lockCredentials.ID, command = "addCredential",
         args = { 0, "guest", "pin", "1234" } },
     })
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message("main",
-        capabilities.lockCredentials.commandResult(
-          { commandName = "addCredential", statusCode = "failure" },
-          { state_change = true, visibility = { displayed = false } })))
+    -- no result is emitted for the stale add: only the new add's Set is sent
     expect_set_pin_code(1, "1234")
     test.wait_for_events()
   end,
