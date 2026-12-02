@@ -490,7 +490,7 @@ test.register_coroutine_test(
 -- ============================================================================
 
 test.register_coroutine_test(
-  "deleteAllUsers: sends a single UserCode Set for identifier 0 and emits success for both users and credentials on PASS",
+  "deleteAllUsers: when the lock does not confirm, one recorded credential is read back and the users are cleared",
   function()
     seed_users({
       { userIndex = 1, userName = "Alice", userType = "guest" },
@@ -501,18 +501,24 @@ test.register_coroutine_test(
       { userIndex = 2, credentialIndex = 2, credentialType = "pin" },
     })
 
+    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
     test.socket.capability:__queue_receive({
       mock_device.id,
       { capability = capabilities.lockUsers.ID, command = "deleteAllUsers", args = {} },
     })
-
-    test.timer.__create_and_queue_test_time_advance_timer(4, "oneshot")
     expect_clear_pin_code(0)
     test.wait_for_events()
 
-    -- The legacy subdriver consumes deletion notifications for this mock profile; advance
-    -- to the driver's cleanup timer, which clears both tables and reports success.
-    test.mock_time.advance_time(4)
+    -- no confirmation: read back the first recorded credential, which stands for the whole clear
+    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 1)
+    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(1)
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    -- it reads clear, which completes the delete-all; both tables are cleared and both results are emitted
+    test.socket.zwave:__queue_receive({ mock_device.id,
+      UserCode:Report({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }) })
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
         capabilities.lockUsers.users({}, { visibility = { displayed = false } }))
@@ -536,17 +542,19 @@ test.register_coroutine_test(
         ))
     )
     test.wait_for_events()
-  end
-,
-    {
-      min_api_version = 15
-    })
+
+    -- the read-back wait does not fail a delete-all that was confirmed
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.wait_for_events()
+  end,
+  {
+    min_api_version = 15
+  })
 
 test.register_coroutine_test(
   "deleteAllUsers: emits busy when another lock command is in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.LOCK_CREDENTIALS.ADD, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -693,8 +701,7 @@ test.register_coroutine_test(
     )
     assert(table_utils.delete_entry(mock_device, "credentials", 2) == constants.COMMAND_RESULT.SUCCESS)
     test.wait_for_events()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, false, {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, nil, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, nil, {})
 
     -- Re-add a user.  next_index sees occupied = {1, 3} and assigns index 2.
     test.socket.capability:__queue_receive({

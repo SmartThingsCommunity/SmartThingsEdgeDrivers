@@ -303,8 +303,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "updateCredential: returns busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.LOCK_CREDENTIALS.ADD, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -679,8 +678,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteCredential: returns busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.LOCK_CREDENTIALS.ADD, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -706,7 +704,7 @@ test.register_coroutine_test(
 -- ============================================================================
 
 test.register_coroutine_test(
-  "deleteAllCredentials: sends a single UserCode Set for identifier 0 and emits success",
+  "deleteAllCredentials: sends a single UserCode Set for identifier 0 and emits success on notification",
   function()
     seed_users({
       { userIndex = 1, userName = "Alice", userType = "guest" },
@@ -719,13 +717,14 @@ test.register_coroutine_test(
       mock_device.id,
       { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} },
     })
-
-    -- A single wildcard clear (identifier 0) is sent immediately; final cleanup fires at 4 s.
-    test.timer.__create_and_queue_test_time_advance_timer(4, "oneshot")
     expect_clear_pin_code(0)
     test.wait_for_events()
 
-    test.mock_time.advance_time(4)
+    -- the lock confirms the clear with its notification, which completes the operation
+    test.socket.zwave:__queue_receive({ mock_device.id, Notification:Report({
+      notification_type = Notification.notification_type.ACCESS_CONTROL,
+      event = Notification.event.access_control.ALL_USER_CODES_DELETED,
+    }) })
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
         capabilities.lockCredentials.credentials({}, { visibility = { displayed = false } }))
@@ -747,8 +746,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteAllCredentials: emits busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.LOCK_CREDENTIALS.ADD, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -772,6 +770,10 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteAllCredentials: returns busy when another operation is already in progress",
   function()
+    -- a recorded credential gives the first deleteAllCredentials something to read back, so it stays pending
+    seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+    seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin" } })
+
     -- First deleteAllCredentials starts the z-wave flow (device is now busy)
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -842,6 +844,311 @@ test.register_coroutine_test(
   {
     min_api_version = 15
   }
+)
+
+-- ============================================================================
+-- confirmation of a credential set that the lock does not confirm with a notification
+-- ============================================================================
+
+local function queue_add_credential_and_expect_set()
+  test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+  test.socket.capability:__queue_receive({
+    mock_device.id,
+    { capability = capabilities.lockCredentials.ID, command = "addCredential",
+      args = { 0, "guest", "pin", "1234" } },
+  })
+  expect_set_pin_code(1, "1234")
+  test.wait_for_events()
+end
+
+-- Advance to the end of the confirmation wait. The read-back wait is only created then, so its test timer must be
+-- queued just before, or it would count its time from now.
+local function advance_to_read_back()
+  test.mock_time.advance_time(constants.BUSY_TIMEOUT - 1)
+  test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+  test.mock_time.advance_time(1)
+end
+
+local function expect_add_credential_success()
+  test.socket.capability:__expect_send(
+    mock_device:generate_test_message("main",
+      capabilities.lockCredentials.credentials(
+        { { userIndex = 1, credentialIndex = 1, credentialType = "pin", credentialName = "Guest 1" } },
+        { visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(
+    mock_device:generate_test_message("main",
+      capabilities.lockUsers.users(
+        { { userIndex = 1, userName = "Guest 1", userType = "guest" } },
+        { visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(
+    mock_device:generate_test_message("main",
+      capabilities.lockCredentials.commandResult(
+        { commandName = "addCredential", statusCode = "success", userIndex = 1, credentialIndex = 1 },
+        { state_change = true, visibility = { displayed = false } })))
+end
+
+local function occupied_slot_report()
+  return UserCode:Report({
+    user_identifier = 1,
+    user_id_status = UserCode.user_id_status.ENABLED_GRANT_ACCESS,
+    user_code = "1234",
+  })
+end
+
+test.register_coroutine_test(
+  "addCredential: when the notification arrives, no read-back is sent and the result is emitted once",
+  function()
+    queue_add_credential_and_expect_set()
+    queue_user_code_added(1)
+    expect_add_credential_success()
+    test.wait_for_events()
+
+    -- neither wait does anything after the command ended
+    test.mock_time.advance_time(constants.BUSY_TIMEOUT)
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "addCredential: when the notification is lost, the read-back report confirms the credential",
+  function()
+    queue_add_credential_and_expect_set()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.socket.zwave:__queue_receive({ mock_device.id, occupied_slot_report() })
+    expect_add_credential_success()
+    test.wait_for_events()
+
+    -- the read-back wait does not fail a command that was confirmed
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "addCredential: a read-back report arriving after the notification does not emit a second result",
+  function()
+    queue_add_credential_and_expect_set()
+    queue_user_code_added(1)
+    expect_add_credential_success()
+    test.wait_for_events()
+
+    test.socket.zwave:__queue_receive({ mock_device.id, occupied_slot_report() })
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "addCredential: emits failure when neither the notification nor the read-back report arrives",
+  function()
+    queue_add_credential_and_expect_set()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "addCredential", statusCode = "failure" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "updateCredential: emits failure when the lock never confirms the update",
+  function()
+    seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+    seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin", credentialName = "Alice" } })
+
+    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "updateCredential",
+        args = { 1, 1, "pin", "5678" } },
+    })
+    expect_set_pin_code(1, "5678")
+    test.wait_for_events()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "updateCredential", statusCode = "failure" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+-- ============================================================================
+-- confirmation of a deleteCredential that the lock does not confirm with a notification
+-- ============================================================================
+
+local function queue_delete_credential_and_expect_set()
+  seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+  seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin", credentialName = "Alice" } })
+
+  test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+  test.socket.capability:__queue_receive({
+    mock_device.id,
+    { capability = capabilities.lockCredentials.ID, command = "deleteCredential", args = { 1, "pin" } },
+  })
+  test.socket.zwave:__expect_send(
+    UserCode:Set({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }):build_test_tx(mock_device.id)
+  )
+  test.wait_for_events()
+end
+
+test.register_coroutine_test(
+  "deleteCredential: when neither the notification nor the read-back report arrives, emits failure and keeps the credential",
+  function()
+    queue_delete_credential_and_expect_set()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteCredential", statusCode = "failure" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+
+    -- the failed delete leaves the credential in the table, so it can be deleted again
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteCredential", args = { 1, "pin" } },
+    })
+    test.socket.zwave:__expect_send(
+      UserCode:Set({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }):build_test_tx(mock_device.id)
+    )
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "deleteCredential: when the notification is lost, the read-back report confirms the delete",
+  function()
+    queue_delete_credential_and_expect_set()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.socket.zwave:__queue_receive({
+      mock_device.id,
+      UserCode:Report({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }),
+    })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials({}, { visibility = { displayed = false } }))
+    )
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteCredential", statusCode = "success", credentialIndex = 1, userIndex = 1 },
+          { state_change = true, visibility = { displayed = false } }
+        ))
+    )
+    test.wait_for_events()
+
+    -- the read-back wait does not fail a delete that was confirmed
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "addCredential: a stale operation is failed, so it gets a result, and the new command proceeds",
+  function()
+    -- an add whose confirmation never came, started longer ago than BUSY_TIMEOUT
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION,
+      { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time() - 60, token = 0 }, {})
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "addCredential",
+        args = { 0, "guest", "pin", "1234" } },
+    })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "addCredential", statusCode = "failure" },
+          { state_change = true, visibility = { displayed = false } })))
+    expect_set_pin_code(1, "1234")
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+-- ============================================================================
+-- confirmation of a deleteAllCredentials that the lock does not confirm with a notification
+-- ============================================================================
+
+test.register_coroutine_test(
+  "deleteAllCredentials: emits failure and keeps the credentials when the sentinel read-back gets no answer",
+  function()
+    seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+    seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin" } })
+
+    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} },
+    })
+    expect_clear_pin_code(0)
+    test.wait_for_events()
+
+    advance_to_read_back()
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteAllCredentials", statusCode = "failure" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "deleteAllCredentials: succeeds without a read-back when no credential is recorded",
+  function()
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} },
+    })
+    expect_clear_pin_code(0)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteAllCredentials", statusCode = "success" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
 )
 
 test.run_registered_tests()

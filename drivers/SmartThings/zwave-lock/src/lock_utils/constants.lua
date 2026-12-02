@@ -4,9 +4,7 @@
 local lock_constants = {}
 
 lock_constants.DRIVER_STATE = {
-  BUSY = "busy",
-  COMMAND_IN_PROGRESS = "commandInProgress",
-  CREDENTIAL_ARGS_IN_USE = "currentCredential",
+  PENDING_OPERATION = "pendingOperation", -- data for operation in progress; includes { command, args, busy_since, token }
   SLGA_MIGRATED = "slgaMigrated",
 }
 
@@ -57,5 +55,11 @@ lock_constants.DEFAULT_MAX_PIN_LENGTH = 10
 lock_constants.DELAY_LOCK_EVENT = "_delay_lock_event"
 lock_constants.DELAY_LOCK_EVENT_TIMER = "_delay_lock_event_timer"
 lock_constants.MAX_DELAY = 10
+-- How long a busy state lasts before it is considered stale.
+lock_constants.BUSY_TIMEOUT = 10
+-- How long to wait for the report answering a probe.
+lock_constants.PROBE_TIMEOUT = 3
+-- How many probes an operation sends before it is failed.
+lock_constants.PROBE_ATTEMPTS = 1
 
 return lock_constants

@@ -384,19 +384,27 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "deleteAllCredentials: sends a single user identifier 0 clear and keeps the programming code in state",
+  "deleteAllCredentials: sends a single user identifier 0 clear, reads back only the guest code, and keeps the programming code",
   function()
     seed(yale_mock_device, { PROGRAMMING_USER_ENTRY, GUEST_USER }, { PROGRAMMING_CREDENTIAL, GUEST_CREDENTIAL })
+    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
     test.socket.capability:__queue_receive({ yale_mock_device.id,
       { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} } })
-    test.timer.__create_and_queue_test_time_advance_timer(4, "oneshot")
     test.socket.zwave:__expect_send(UserCode:Set({
       user_identifier = 0,
       user_id_status = UserCode.user_id_status.AVAILABLE,
     }):build_test_tx(yale_mock_device.id))
     test.wait_for_events()
 
-    test.mock_time.advance_time(4)
+    -- no confirmation: read back the guest code; the programming code is not part of the sweep
+    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 1)
+    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(1)
+    test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(yale_mock_device.id))
+    test.wait_for_events()
+
+    test.socket.zwave:__queue_receive({ yale_mock_device.id,
+      UserCode:Report({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }) })
     expect_credentials(yale_mock_device, { PROGRAMMING_CREDENTIAL })
     expect_credential_result(yale_mock_device, { commandName = "deleteAllCredentials", statusCode = "success" })
     test.wait_for_events()
@@ -484,8 +492,7 @@ test.register_coroutine_test(
 )
 
 local function start_sync(device, code_index)
-  device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-  device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+  device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
   device:set_field(constants.SYNC.CODE_INDEX, code_index, {})
 end
 

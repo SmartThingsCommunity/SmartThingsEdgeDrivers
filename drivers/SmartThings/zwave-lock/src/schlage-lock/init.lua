@@ -66,12 +66,12 @@ local function is_pending_set_report(device, cmd, command_in_progress, status)
   if command_in_progress ~= consts.LOCK_CREDENTIALS.ADD and command_in_progress ~= consts.LOCK_CREDENTIALS.UPDATE then
     return false
   end
-  local credential_args = device:get_field(consts.DRIVER_STATE.CREDENTIAL_ARGS_IN_USE) or {}
+  local credential_args = lock_utils.pending_args(device) or {}
   return cmd.args.user_id_status == status and cmd.args.user_identifier == credential_args.credentialIndex
 end
 
 local function user_code_report_handler(self, device, cmd)
-  local command_in_progress = device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS)
+  local command_in_progress = lock_utils.pending_command(device)
   if cmd.args.user_identifier == 0 and cmd.args.user_id_status == user_id_status.AVAILABLE then
     -- the master code changed, which wipes every code on the lock
     tables.delete_all_entries(device, "credentials")
@@ -83,7 +83,7 @@ local function user_code_report_handler(self, device, cmd)
   if is_pending_set_report(device, cmd, command_in_progress, user_id_status.STATUS_NOT_AVAILABLE) then
     lock_utils.emit_command_result(device, capabilities.lockCredentials, command_in_progress,
       consts.COMMAND_RESULT.DUPLICATE)
-    lock_utils.clear_busy_state(device)
+    lock_utils.finish_operation(device)
     return
   end
   -- A masked occupied report is only used by a sync or by the add or update pending on that slot. Any other one

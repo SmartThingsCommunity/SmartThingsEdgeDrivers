@@ -249,8 +249,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "Masked occupied USER_CODE_REPORT during code sync advances to the next slot",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
-    mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
+    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 1, {})
 
     test.socket.zwave:__queue_receive({
