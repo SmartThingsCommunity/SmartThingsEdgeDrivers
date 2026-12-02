@@ -107,13 +107,13 @@ function lock_utils.finish_operation(device)
 end
 
 -- Check if an operation is pending, or was started less than BUSY_TIMEOUT seconds ago.
--- A stale operation is failed, so its command gets a result, and the caller is told the device is free.
+-- A stale operation is cleared without a result.
 function lock_utils.is_device_busy(device)
   local pending = lock_utils.pending_operation(device)
   if pending == nil then return false end
   if os.time() - pending.busy_since > consts.BUSY_TIMEOUT then
-    device.log.warn_with({ hub_logs = true }, string.format("operation %s timed out, failing it", pending.command))
-    fail_operation(device)
+    device.log.warn_with({ hub_logs = true }, string.format("operation %s is stale, clearing it", pending.command))
+    lock_utils.finish_operation(device)
     return false
   end
   return true
