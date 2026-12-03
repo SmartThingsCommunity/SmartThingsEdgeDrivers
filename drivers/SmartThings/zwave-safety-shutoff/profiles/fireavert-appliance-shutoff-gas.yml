@@ -10,7 +10,7 @@ components:
   - id: safetyValve
     version: 1
   categories:
-    - name: SmokeDetector
+    - name: GasValve
 deviceConfig:
   dashboard:
     states:
