@@ -1,7 +1,8 @@
 import requests,os, sys, json
 
 ENVIRONMENT = os.environ.get('ENVIRONMENT')
-DRY_RUN = os.environ.get("DRY_RUN") == True or os.environ.get("DRY_RUN").lower() == 'true'
+DRY_RUN = os.environ.get("DRY_RUN", default= "false")
+DRY_RUN = DRY_RUN == True or DRY_RUN.lower() == 'true'
 TOKEN = os.environ.get('TOKEN')
 ENVIRONMENT_URL = os.environ.get('ENVIRONMENT_URL')
 PROD_CHANNEL_ID = os.environ.get('PROD_CHANNEL_ID')

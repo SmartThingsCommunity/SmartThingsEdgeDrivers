@@ -203,6 +203,8 @@ for package_key, driver_info in uploaded_drivers.items():
   print("Uploading package: {} driver id: {} version: {}".format(package_key, driver_info[DRIVERID], driver_info[VERSION]))
   driver_updates.append({DRIVERID: driver_info[DRIVERID], VERSION: driver_info[VERSION]})
 
+# UPDATE_CHANNELS will be in order of the desired channel ID (like PROD_CHANNEL_ID)
+# with the support channels following in order ([TARGET_CHANNEL_ID, SUPPORT_1, SUPPORT_2, ...])
 for channel_ID in UPDATE_CHANNELS:
   UPDATE_URL = ENVIRONMENT_URL+"/channels/"+channel_ID+"/drivers/bulk"
   if DRY_RUN:
