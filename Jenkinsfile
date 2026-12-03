@@ -1,6 +1,5 @@
 def getEnvName() {
-  // Revert to GIT_BRANCH after testing
-  def branch = "${env.BRANCH}"
+  def branch = "${env.GIT_BRANCH}"
   print branch
   if (branch == "origin/main") {return "ALPHA"}
   else if (branch == "origin/beta") {return "BETA"}

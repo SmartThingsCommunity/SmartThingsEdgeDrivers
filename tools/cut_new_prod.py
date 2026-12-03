@@ -7,13 +7,13 @@ ENVIRONMENT_URL = os.environ.get('ENVIRONMENT_URL')
 PROD_CHANNEL_ID = os.environ.get('PROD_CHANNEL_ID')
 CHANNEL_TAG = os.environ.get("CHANNEL_TAG")
 
-print("===================== CONFIG VALUES ======================")
-print(f"Environment: {ENVIRONMENT}")
-print(f"Dry Run: {DRY_RUN}")
-print(f"Environment URL: {ENVIRONMENT_URL}")
-print(f"Production Channel ID: {PROD_CHANNEL_ID}")
-print(f"New Channel Tag: {CHANNEL_TAG}")
-print("\n\n")
+print("""===================== CONFIG VALUES ======================
+Environment: {ENVIRONMENT}
+Dry Run: {DRY_RUN}
+Environment URL: {ENVIRONMENT_URL}
+Production Channel ID: {PROD_CHANNEL_ID}
+New Channel Tag: {CHANNEL_TAG}
+\n\n""")
 
 GIT_URL = "https://github.com/SmartThingsCommunity/SmartThingsEdgeDrivers"
 
