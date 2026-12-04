@@ -6,6 +6,10 @@ local test = require "integration_test"
 local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 
 local mock_device_record = {
   profile = t_utils.get_profile_definition("lock-without-codes.yml"),
@@ -265,7 +269,7 @@ test.register_message_test(
   }
 )
 
-local DlAlarmCode = clusters.DoorLock.types.DlAlarmCode
+local AlarmCodeEnum = clusters.DoorLock.types.AlarmCodeEnum
 test.register_message_test(
   "Handle DoorLockAlarm event from Matter device.", {
     {
@@ -274,7 +278,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED}
         ),
       },
     },
@@ -289,7 +293,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.WRONG_CODE_ENTRY_LIMIT}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.WRONG_CODE_ENTRY_LIMIT}
         ),
       },
     },
@@ -304,7 +308,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FORCED_USER}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FORCED_USER}
         ),
       },
     },
@@ -319,7 +323,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.DOOR_FORCED_OPEN}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.DOOR_FORCED_OPEN}
         ),
       },
     },
@@ -335,8 +339,8 @@ test.register_message_test(
 )
 
 local lock_operation_event = {
-  lock_operation_type = clusters.DoorLock.types.DlLockOperationType.UNLOCK,
-  operation_source = clusters.DoorLock.types.DlOperationSource.MANUAL,
+  lock_operation_type = clusters.DoorLock.types.LockOperationTypeEnum.UNLOCK,
+  operation_source = clusters.DoorLock.types.OperationSourceEnum.MANUAL,
 }
 test.register_message_test(
   "Handle clear tamper alert detection.", {
@@ -346,7 +350,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED}
         ),
       },
     },

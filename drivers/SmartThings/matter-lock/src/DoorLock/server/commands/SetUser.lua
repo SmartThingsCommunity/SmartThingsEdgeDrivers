@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
 
@@ -102,14 +105,9 @@ function SetUser:init(device, endpoint_id, operation_type, user_index, user_name
   )
 end
 
-function SetUser:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
 function SetUser:augment_type(base_type_obj)
   local elems = {}
-  for _, v in ipairs(base_type_obj.elements) do
+  for _, v in ipairs(base_type_obj.elements or {}) do
     for _, field_def in ipairs(self.field_defs) do
       if field_def.field_id == v.field_id and
          field_def.is_nullable and
@@ -119,7 +117,7 @@ function SetUser:augment_type(base_type_obj)
         (field_def.is_optional and v.value == nil) then
         elems[field_def.name] = data_types.validate_or_build_type(v, field_def.data_type, field_def.field_name)
         if field_def.element_type ~= nil then
-          for i, e in ipairs(elems[field_def.name].elements) do
+          for i, e in ipairs(elems[field_def.name].elements or {}) do
             elems[field_def.name].elements[i] = data_types.validate_or_build_type(e, field_def.element_type)
           end
         end
@@ -133,6 +131,11 @@ function SetUser:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
   self:augment_type(data)
   return data
+end
+
+function SetUser:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
 end
 
 setmetatable(SetUser, {__call = SetUser.init})
