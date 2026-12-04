@@ -35,24 +35,6 @@ local function is_not_init(device)
     initializedStateWithGuide.initializedStateWithGuide.initialized.NAME
 end
 
-local function window_shade_level_cmd(driver, device, command)
-  -- Cannot be controlled if not initialized
-  if is_not_init(device) then return end
-  aqara_utils.shade_level_cmd(driver, device, command)
-end
-
-local function window_shade_open_cmd(driver, device, command)
-  -- Cannot be controlled if not initialized
-  if is_not_init(device) then return end
-  device:send_to_component(command.component, WindowCovering.server.commands.GoToLiftPercentage(device, 100))
-end
-
-local function window_shade_close_cmd(driver, device, command)
-  -- Cannot be controlled if not initialized
-  if is_not_init(device) then return end
-  device:send_to_component(command.component, WindowCovering.server.commands.GoToLiftPercentage(device, 0))
-end
-
 local function set_rotate_command_handler(driver, device, command)
   device:emit_event(shadeRotateState.rotateState.idle({ state_change = true, visibility = { displayed = false } })) -- update UI
 
@@ -153,13 +135,6 @@ local aqara_roller_shade_t1s_handler = {
     infoChanged = device_info_changed
   },
   capability_handlers = {
-    [capabilities.windowShadeLevel.ID] = {
-      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd
-    },
-    [capabilities.windowShade.ID] = {
-      [capabilities.windowShade.commands.open.NAME] = window_shade_open_cmd,
-      [capabilities.windowShade.commands.close.NAME] = window_shade_close_cmd
-    },
     [shadeRotateState.ID] = {
       [setRotateStateCommandName] = set_rotate_command_handler
     },
