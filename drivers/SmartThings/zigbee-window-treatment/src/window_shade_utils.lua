@@ -3,7 +3,6 @@
 
 local st_utils = require "st.utils"
 local capabilities = require "st.capabilities"
-local zcl_clusters = require "st.zigbee.zcl.clusters"
 
 local utils = {}
 
@@ -29,11 +28,12 @@ utils.get_preset_level = function(device, component)
 end
 
 utils.window_shade_preset_cmd = function(driver, device, command)
-  local level = device:get_latest_state(command.component, "windowShadePreset", "position") or
-    device:get_field(utils.PRESET_LEVEL_KEY) or
-    (device.preferences ~= nil and device.preferences.presetPosition) or
-    utils.PRESET_LEVEL
-  device:send_to_component(command.component, zcl_clusters.WindowCovering.server.commands.GoToLiftPercentage(device, level))
+  driver:inject_capability_command(device, {
+    capability = capabilities.windowShadeLevel.ID,
+    component = command.component,
+    command = capabilities.windowShadeLevel.commands.setShadeLevel.NAME,
+    named_args = { shadeLevel = utils.get_preset_level(device, command.component) }
+  })
 end
 
 utils.set_preset_position_cmd = function(driver, device, command)

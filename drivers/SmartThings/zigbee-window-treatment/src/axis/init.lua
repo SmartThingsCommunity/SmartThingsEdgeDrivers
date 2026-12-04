@@ -5,7 +5,6 @@
 
 local capabilities = require "st.capabilities"
 local device_management = require "st.zigbee.device_management"
-local window_shade_utils = require "window_shade_utils"
 local axis_utils = require "axis.axis_utils"
 local zcl_clusters = require "st.zigbee.zcl.clusters"
 local utils = require "st.utils"
@@ -24,11 +23,6 @@ local function send_level(device, command, level)
 end
 
 local window_shade_level_cmd_handler = axis_utils.build_set_level_handler(send_level)
-
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  axis_utils.set_level(device, command, level, send_level)
-end
 
 local function window_shade_pause_cmd(driver, device, command)
   device.thread:call_with_delay(5, function(d)
@@ -89,9 +83,6 @@ local axis_handler = {
   capability_handlers = {
     [capabilities.windowShadeLevel.ID] = {
       [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd_handler
-    },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
     },
     [capabilities.windowShade.ID] = {
       [capabilities.windowShade.commands.open.NAME] = window_shade_open_cmd,
