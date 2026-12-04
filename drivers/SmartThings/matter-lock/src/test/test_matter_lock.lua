@@ -269,7 +269,7 @@ test.register_message_test(
   }
 )
 
-local DlAlarmCode = clusters.DoorLock.types.AlarmCodeEnum
+local AlarmCodeEnum = clusters.DoorLock.types.AlarmCodeEnum
 test.register_message_test(
   "Handle DoorLockAlarm event from Matter device.", {
     {
@@ -278,7 +278,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED}
         ),
       },
     },
@@ -293,7 +293,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.WRONG_CODE_ENTRY_LIMIT}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.WRONG_CODE_ENTRY_LIMIT}
         ),
       },
     },
@@ -308,7 +308,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FORCED_USER}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FORCED_USER}
         ),
       },
     },
@@ -323,7 +323,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.DOOR_FORCED_OPEN}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.DOOR_FORCED_OPEN}
         ),
       },
     },
@@ -350,7 +350,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.DoorLock.events.DoorLockAlarm:build_test_event_report(
-          mock_device, 10, {alarm_code = DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED}
+          mock_device, 10, {alarm_code = AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED}
         ),
       },
     },

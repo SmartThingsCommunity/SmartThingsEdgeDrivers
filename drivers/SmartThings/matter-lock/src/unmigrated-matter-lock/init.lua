@@ -348,11 +348,11 @@ local function get_credential_status_response_handler(driver, device, ib, respon
 end
 
 local function alarm_event_handler(driver, device, ib, response)
-  local DlAlarmCode = DoorLock.types.AlarmCodeEnum
+  local AlarmCodeEnum = DoorLock.types.AlarmCodeEnum
   local alarm_code = ib.data.elements.alarm_code
-  if alarm_code.value == DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED or alarm_code.value
-    == DlAlarmCode.WRONG_CODE_ENTRY_LIMIT or alarm_code.value == DlAlarmCode.FORCED_USER
-    or alarm_code.value == DlAlarmCode.DOOR_FORCED_OPEN then
+  if alarm_code.value == AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED or alarm_code.value
+    == AlarmCodeEnum.WRONG_CODE_ENTRY_LIMIT or alarm_code.value == AlarmCodeEnum.FORCED_USER
+    or alarm_code.value == AlarmCodeEnum.DOOR_FORCED_OPEN then
     device:emit_event(capabilities.tamperAlert.tamper.detected())
   end
 end

@@ -2380,17 +2380,17 @@ local function handle_clear_year_day_schedule(driver, device, command)
 end
 
 local function alarm_event_handler(driver, device, ib, response)
-  local DlAlarmCode = DoorLock.types.AlarmCodeEnum
+  local AlarmCodeEnum = DoorLock.types.AlarmCodeEnum
   local alarm_code = ib.data.elements.alarm_code
-  if alarm_code.value == DlAlarmCode.LOCK_JAMMED then
+  if alarm_code.value == AlarmCodeEnum.LOCK_JAMMED then
     device:emit_event(capabilities.lockAlarm.alarm.unableToLockTheDoor({state_change = true}))
-  elseif alarm_code.value == DlAlarmCode.LOCK_FACTORY_RESET then
+  elseif alarm_code.value == AlarmCodeEnum.LOCK_FACTORY_RESET then
     device:emit_event(capabilities.lockAlarm.alarm.lockFactoryReset({state_change = true}))
-  elseif alarm_code.value == DlAlarmCode.WRONG_CODE_ENTRY_LIMIT then
+  elseif alarm_code.value == AlarmCodeEnum.WRONG_CODE_ENTRY_LIMIT then
     device:emit_event(capabilities.lockAlarm.alarm.attemptsExceeded({state_change = true}))
-  elseif alarm_code.value == DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED then
+  elseif alarm_code.value == AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED then
     device:emit_event(capabilities.lockAlarm.alarm.damaged({state_change = true}))
-  elseif alarm_code.value == DlAlarmCode.DOOR_FORCED_OPEN then
+  elseif alarm_code.value == AlarmCodeEnum.DOOR_FORCED_OPEN then
     device:emit_event(capabilities.lockAlarm.alarm.forcedOpeningAttempt({state_change = true}))
   end
 end
