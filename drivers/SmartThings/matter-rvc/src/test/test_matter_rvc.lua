@@ -145,6 +145,7 @@ local function supported_run_mode_init()
       }
     )
   })
+  test.wait_for_events()
 end
 
 local function supported_clean_mode_init()
@@ -169,6 +170,7 @@ local function supported_clean_mode_init()
       capabilities.mode.supportedArguments(CLEAN_MODE_LABELS, { visibility = { displayed = false } })
     )
   )
+  test.wait_for_events()
 end
 
 local function operating_state_init()
@@ -216,6 +218,7 @@ local function operating_state_init()
       )
     )
   )
+  test.wait_for_events()
 end
 
 test.register_coroutine_test(
@@ -260,6 +263,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -291,6 +297,9 @@ test.register_coroutine_test(
         CLEANING_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -319,6 +328,9 @@ test.register_coroutine_test(
         MAPPING_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -396,6 +408,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -437,6 +452,9 @@ test.register_coroutine_test(
         CLEANING_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -475,6 +493,9 @@ test.register_coroutine_test(
         CLEANING_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -484,6 +505,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -498,6 +520,9 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.running()
       )
     )
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -538,6 +563,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -550,6 +578,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -564,6 +593,9 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.running()
       )
     )
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -592,6 +624,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -604,6 +639,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -618,18 +654,10 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.paused()
       )
     )
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message(
-        "main",
-        capabilities.robotCleanerOperatingState.supportedOperatingStateCommands(
-          {
-            capabilities.robotCleanerOperatingState.commands.goHome.NAME,
-            capabilities.robotCleanerOperatingState.commands.start.NAME
-          },
-          {visibility = {displayed = false}}
-        )
-      )
-    )
+    -- Stopped and Paused yield the same supported commands in an IDLE run mode, so no duplicate event is emitted.
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
   end,
   {
      min_api_version = 15
@@ -649,6 +677,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -661,6 +692,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -675,6 +707,9 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.seekingCharger()
       )
     )
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -706,6 +741,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -718,6 +756,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -732,6 +771,9 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.charging()
       )
     )
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -760,6 +802,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -772,6 +817,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -786,6 +832,9 @@ test.register_coroutine_test(
         capabilities.robotCleanerOperatingState.operatingState.docked()
       )
     )
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -814,6 +863,9 @@ test.register_coroutine_test(
         IDLE_MODE.mode
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -826,6 +878,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
@@ -834,6 +887,9 @@ test.register_coroutine_test(
         clusters.OperationalState.types.OperationalStateEnum.ERROR
       )
     })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main",
@@ -843,6 +899,7 @@ test.register_coroutine_test(
         )
       )
     )
+    test.wait_for_events()
     test.socket.matter:__queue_receive({
       mock_device.id,
       clusters.RvcOperationalState.server.attributes.OperationalError:build_test_report_data(
@@ -1040,6 +1097,145 @@ local locationDescriptorStruct = require "Global.types.LocationDescriptorStruct"
 local areaInfoStruct = require "ServiceArea.types.AreaInfoStruct"
 local areaStruct = require "ServiceArea.types.AreaStruct"
 local landmarkInfoStruct = require "ServiceArea.types.LandmarkInfoStruct"
+local function op_state_report(value)
+  return {
+    mock_device.id,
+    clusters.RvcOperationalState.server.attributes.OperationalState:build_test_report_data(
+      mock_device, APPLICATION_ENDPOINT, value
+    )
+  }
+end
+
+local function supported_commands_message(...)
+  return mock_device:generate_test_message(
+    "main",
+    capabilities.robotCleanerOperatingState.supportedOperatingStateCommands(
+      { ... }, {visibility = {displayed = false}}
+    )
+  )
+end
+
+local GO_HOME = capabilities.robotCleanerOperatingState.commands.goHome.NAME
+local PAUSE = capabilities.robotCleanerOperatingState.commands.pause.NAME
+local START = capabilities.robotCleanerOperatingState.commands.start.NAME
+
+test.register_coroutine_test(
+  "Run mode and operational state reported together must be coalesced into one supportedOperatingStateCommands event",
+  function()
+    supported_run_mode_init()
+    supported_clean_mode_init()
+    operating_state_init()
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RvcRunMode.attributes.CurrentMode:build_test_report_data(
+        mock_device, APPLICATION_ENDPOINT, CLEANING_MODE.mode
+      )
+    })
+    test.socket.matter:__queue_receive(op_state_report(clusters.OperationalState.types.OperationalStateEnum.RUNNING))
+    test.socket.capability:__expect_send(mock_device:generate_test_message(
+      "main", capabilities.robotCleanerOperatingState.operatingState.running()
+    ))
+    -- Each report arms a timer and cancels the previous one; the mock needs one queued timer per arm.
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    -- Exactly one event, computed from the settled (CLEANING, running) state; none for the transient pair.
+    test.socket.capability:__expect_send(supported_commands_message(GO_HOME, PAUSE))
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "Rapid operational state changes must only emit commands for the final state",
+  function()
+    supported_run_mode_init()
+    supported_clean_mode_init()
+    operating_state_init()
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RvcRunMode.attributes.CurrentMode:build_test_report_data(
+        mock_device, APPLICATION_ENDPOINT, CLEANING_MODE.mode
+      )
+    })
+    test.socket.matter:__queue_receive(op_state_report(clusters.OperationalState.types.OperationalStateEnum.RUNNING))
+    test.socket.capability:__expect_send(mock_device:generate_test_message(
+      "main", capabilities.robotCleanerOperatingState.operatingState.running()
+    ))
+    test.socket.matter:__queue_receive(op_state_report(clusters.OperationalState.types.OperationalStateEnum.PAUSED))
+    test.socket.capability:__expect_send(mock_device:generate_test_message(
+      "main", capabilities.robotCleanerOperatingState.operatingState.paused()
+    ))
+    -- Each report arms a timer and cancels the previous one; the mock needs one queued timer per arm.
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    -- The earlier (running) update was cancelled, not applied with stale data.
+    test.socket.capability:__expect_send(supported_commands_message(GO_HOME, START))
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "An Error operational state must clear the supported commands once the debounce settles",
+  function()
+    supported_run_mode_init()
+    supported_clean_mode_init()
+    operating_state_init()
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RvcRunMode.attributes.CurrentMode:build_test_report_data(
+        mock_device, APPLICATION_ENDPOINT, IDLE_MODE.mode
+      )
+    })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    test.socket.capability:__expect_send(supported_commands_message(GO_HOME, START))
+    test.wait_for_events()
+    test.socket.matter:__queue_receive(op_state_report(clusters.OperationalState.types.OperationalStateEnum.ERROR))
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    test.socket.capability:__expect_send(supported_commands_message())
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "An unchanged supported command list must not be re-emitted",
+  function()
+    supported_run_mode_init()
+    supported_clean_mode_init()
+    operating_state_init()
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RvcRunMode.attributes.CurrentMode:build_test_report_data(
+        mock_device, APPLICATION_ENDPOINT, IDLE_MODE.mode
+      )
+    })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    test.socket.capability:__expect_send(supported_commands_message(GO_HOME, START))
+    test.wait_for_events()
+    -- Same run mode reported again: recompute yields the same list, so nothing is sent.
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RvcRunMode.attributes.CurrentMode:build_test_report_data(
+        mock_device, APPLICATION_ENDPOINT, IDLE_MODE.mode
+      )
+    })
+    test.timer.__create_and_queue_test_time_advance_timer(0.3, "oneshot")
+    test.wait_for_events()
+    test.mock_time.advance_time(0.3)
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
 test.register_message_test(
   "Supported ServiceAreas must be registered",
   {

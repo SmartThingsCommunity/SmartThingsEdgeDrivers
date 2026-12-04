@@ -50,6 +50,14 @@ local OPERATING_STATE_MAP = {
   [clus_rvc_op_enum.DOCKED] = cap_op_enum.docked
 }
 
+-- OperationalState and RvcRunMode usually arrive in the same subscription report. Recomputing the supported
+-- commands is debounced (trailing edge) so they are derived once from the settled state. The delay only needs
+-- to cover the spread between attribute handlers of a single report, not a user-visible wait.
+local DEBOUNCE_DELAY_S = 0.3
+local SUPPORTED_ARGS_TIMER = "__supported_args_timer"
+local CURRENT_OPERATING_STATE = "__current_operating_state"
+local LAST_SUPPORTED_COMMANDS = "__last_supported_commands"
+
 local subscribed_attributes = {
   [capabilities.mode.ID] = {
     clusters.RvcRunMode.attributes.SupportedModes,
@@ -188,6 +196,18 @@ local function can_send_state_command(device, command_name, current_state, curre
   return false
 end
 
+local function emit_supported_commands(device, ep, commands)
+  -- Skip the emit when nothing changed, so transient recomputes do not flicker or spam events.
+  local key = table.concat(commands, ",")
+  if device:get_field(LAST_SUPPORTED_COMMANDS) == key then
+    return
+  end
+  device:set_field(LAST_SUPPORTED_COMMANDS, key)
+  device:emit_event_for_endpoint(ep, capabilities.robotCleanerOperatingState.supportedOperatingStateCommands(
+    commands, {visibility = {displayed = false}}
+  ))
+end
+
 local function update_supported_arguments(device, ep, current_run_mode, current_state)
   device.log.info(string.format("update_supported_arguments: %s, %s", current_run_mode, current_state))
   if current_run_mode == nil or current_state == nil then
@@ -196,10 +216,7 @@ local function update_supported_arguments(device, ep, current_run_mode, current_
 
   if current_state == "Error" then
     -- Set Supported Operating State Commands to empty
-    local event = capabilities.robotCleanerOperatingState.supportedOperatingStateCommands(
-      {}, {visibility = {displayed = false}}
-    )
-    device:emit_event_for_endpoint(ep, event)
+    emit_supported_commands(device, ep, {})
     return
   end
 
@@ -228,10 +245,30 @@ local function update_supported_arguments(device, ep, current_run_mode, current_
          can_send_state_command(device, capabilities.mode.commands.setMode.NAME, current_state, current_tag) == true then
     table.insert(supported_op_commands, cap_op_cmds.start.NAME)
   end
-  local event = capabilities.robotCleanerOperatingState.supportedOperatingStateCommands(
-    supported_op_commands, {visibility = {displayed = false}}
+  emit_supported_commands(device, ep, supported_op_commands)
+end
+
+-- Recompute supported commands from the latest stored inputs. Reads state at fire time so it is
+-- idempotent and never acts on stale values captured by an earlier report.
+local function recompute_supported_arguments(device, ep)
+  local current_state = device:get_field(CURRENT_OPERATING_STATE) or device:get_latest_state(
+    "main",
+    capabilities.robotCleanerOperatingState.ID,
+    capabilities.robotCleanerOperatingState.operatingState.NAME
   )
-  device:emit_event_for_endpoint(ep, event)
+  update_supported_arguments(device, ep, device:get_field(CURRENT_RUN_MODE), current_state)
+end
+
+-- Trailing-edge debounce: every call cancels the pending timer and re-arms it.
+local function schedule_supported_arguments_update(device, ep)
+  local pending = device:get_field(SUPPORTED_ARGS_TIMER)
+  if pending ~= nil then
+    device.thread:cancel_timer(pending)
+  end
+  device:set_field(SUPPORTED_ARGS_TIMER, device.thread:call_with_delay(DEBOUNCE_DELAY_S, function()
+    device:set_field(SUPPORTED_ARGS_TIMER, nil)
+    recompute_supported_arguments(device, ep)
+  end))
 end
 
 -- Matter Handlers --
@@ -263,13 +300,7 @@ local function run_mode_supported_mode_handler(driver, device, ib, response)
   device:set_field(RUN_MODE_SUPPORTED_MODES, supported_modes_id_tag, { persist = true })
 
   -- Update Supported Arguments
-  local current_run_mode = device:get_field(CURRENT_RUN_MODE)
-  local current_state = device:get_latest_state(
-    "main",
-    capabilities.robotCleanerOperatingState.ID,
-    capabilities.robotCleanerOperatingState.operatingState.NAME
-  )
-  update_supported_arguments(device, ib.endpoint_id, current_run_mode, current_state)
+  schedule_supported_arguments_update(device, ib.endpoint_id)
 end
 
 local function run_mode_current_mode_handler(driver, device, ib, response)
@@ -291,13 +322,7 @@ local function run_mode_current_mode_handler(driver, device, ib, response)
   -- Set current mode
   device:set_field(CURRENT_RUN_MODE, current_run_mode, { persist = true })
 
-  -- Update supported mode
-  local current_state = device:get_latest_state(
-    "main",
-    capabilities.robotCleanerOperatingState.ID,
-    capabilities.robotCleanerOperatingState.operatingState.NAME
-  )
-  update_supported_arguments(device, ib.endpoint_id, current_run_mode, current_state)
+  schedule_supported_arguments_update(device, ib.endpoint_id)
 end
 
 local function clean_mode_supported_mode_handler(driver, device, ib, response)
@@ -332,17 +357,20 @@ end
 
 local function rvc_operational_state_attr_handler(driver, device, ib, response)
   device.log.info(string.format("rvc_operational_state_attr_handler operationalState: %s", ib.data.value))
+  local op_state = OPERATING_STATE_MAP[ib.data.value]
+  if ib.data.value == clus_op_enum.ERROR then
+    device:set_field(CURRENT_OPERATING_STATE, "Error")
+  elseif op_state ~= nil then
+    device:set_field(CURRENT_OPERATING_STATE, op_state.NAME)
+  else
+    device.log.warn(string.format("Unknown operational state: %s", ib.data.value))
+    return
+  end
   if ib.data.value ~= clus_op_enum.ERROR then
     device:emit_event_for_endpoint(ib.endpoint_id, OPERATING_STATE_MAP[ib.data.value]())
   end
 
-  -- Supported Mode update
-  local current_run_mode = device:get_field(CURRENT_RUN_MODE)
-  if ib.data.value ~= clus_op_enum.ERROR then
-    update_supported_arguments(device, ib.endpoint_id, current_run_mode, OPERATING_STATE_MAP[ib.data.value].NAME)
-  else
-    update_supported_arguments(device, ib.endpoint_id, current_run_mode, "Error")
-  end
+  schedule_supported_arguments_update(device, ib.endpoint_id)
 end
 
 local function rvc_operational_error_attr_handler(driver, device, ib, response)
