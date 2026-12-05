@@ -10,7 +10,7 @@ def get_region() {
 
 // Gate artifactory-credentials for prod nodes in cn due to a docker authentication error arising in that environment
 def getDockerCredentialId() {
-    def nodeLabel = params.NODE_LABEL ?: 'production'
+    def nodeLabel = env.NODE_LABEL ?: 'production'
     def region = get_region()
     if (nodeLabel == 'production' && region == 'cn') {
       return 'artifactory-cn'
@@ -21,7 +21,7 @@ def getDockerCredentialId() {
 }
 // Gate RegistryUrl for prod nodes in cn due to a docker authentication error arising in that environment
 def getRegistryUrl() {
-  def nodeLabel = params.NODE_LABEL ?: 'production'
+  def nodeLabel = env.NODE_LABEL ?: 'production'
   def region = get_region()
   if (nodeLabel == 'production' && region == 'cn') {
     return 'https://registry.artifactoryedge.streleng.cn'
@@ -35,7 +35,7 @@ pipeline {
   agent {
     docker {
       image 'python:3.10'
-      label  "${params.NODE_LABEL ?: 'production'}"
+      label  "${env.NODE_LABEL ?: 'production'}"
       registryUrl getRegistryUrl()
       registryCredentialsId getDockerCredentialId()
       args '--entrypoint= -u 0:0'

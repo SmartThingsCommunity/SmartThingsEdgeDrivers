@@ -1,4 +1,4 @@
-import requests,os, sys, json
+import requests,os, sys, json, uuid
 
 ENVIRONMENT = os.environ.get('ENVIRONMENT')
 DRY_RUN = os.environ.get("DRY_RUN", default= "false")
@@ -8,7 +8,7 @@ ENVIRONMENT_URL = os.environ.get('ENVIRONMENT_URL')
 PROD_CHANNEL_ID = os.environ.get('PROD_CHANNEL_ID')
 CHANNEL_TAG = os.environ.get("CHANNEL_TAG")
 
-print("""===================== CONFIG VALUES ======================
+print(f"""===================== CONFIG VALUES ======================
 Environment: {ENVIRONMENT}
 Dry Run: {DRY_RUN}
 Environment URL: {ENVIRONMENT_URL}
@@ -19,10 +19,18 @@ New Channel Tag: {CHANNEL_TAG}
 GIT_URL = "https://github.com/SmartThingsCommunity/SmartThingsEdgeDrivers"
 
 def clone_new_channel(source_channel_id):
+    url = f"{ENVIRONMENT_URL}/channels/clone/{source_channel_id}"
+
     print(f"Cloning source channel: {source_channel_id}")
+    print(f"Request: [POST] {url}")
+    if DRY_RUN:
+        test_uuid = str(uuid.uuid4())
+        print(f"Dry run. Test UUID generated: {test_uuid}")
+        return test_uuid
+    
     response = requests.request(
         "POST",
-        url=f"{ENVIRONMENT_URL}/channels/clone/{source_channel_id}",
+        url=url,
         headers={
             "Accept": "application/vnd.smartthings+json;v=20200810",
             "Authorization": "Bearer "+TOKEN,
