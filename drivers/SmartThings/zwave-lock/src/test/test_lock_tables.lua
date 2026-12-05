@@ -167,6 +167,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "add_entry: returns RESOURCE_EXHAUSTED when table is at max capacity",
   function()
+    mock_latest_state[mock_state_key("main", capabilities.lockUsers.ID, capabilities.lockUsers.totalUsersSupported.NAME)] = 20
     local entries = {}
     for i = 1, 20 do
       entries[i] = { userIndex = i, userType = "guest", userName = "User" .. i }
