@@ -1,9 +1,13 @@
 def getEnvName() {
-  def branch = "${env.GIT_BRANCH}"
+  def branch = "${env.BRANCH}"
   print branch
   if (branch == "origin/main") {return "ALPHA"}
   else if (branch == "origin/beta") {return "BETA"}
   else if (branch == "origin/production") {return "PROD"}
+  else if (branch ==~ /origin\/support-\d+\.\d+/) {
+    // e.g. origin/support-27.1 -> SUPPORT_27_1
+    return branch.replaceFirst("origin/support-", "SUPPORT_").replace(".", "_")
+  }
 }
 
 def getChangedDrivers() {
