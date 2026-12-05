@@ -52,9 +52,9 @@ local function alarm_report_handler(driver, device, cmd)
   elseif (alarm_type == 21) then
     event = capabilities.lock.lock.locked()
     if (cmd.args.alarm_level == 2) then
-      event["data"] = {method = METHOD.MANUAL}
-    else
       event["data"] = {method = METHOD.KEYPAD}
+    else
+      event["data"] = {method = METHOD.MANUAL}
     end
   elseif (alarm_type == 22) then
     event = capabilities.lock.lock.unlocked()
