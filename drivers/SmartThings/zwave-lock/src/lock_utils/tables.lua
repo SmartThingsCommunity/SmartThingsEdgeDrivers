@@ -157,11 +157,22 @@ function table_utils.get_max_entries(device, table_name)
   return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME, 20) -- arbitrary, default to 20 if the attribute is missing
 end
 
+-- The lock's own capacity for the named table: its max_entries attribute, else the lockCodes maxCodes it reported
+-- before migration. nil when neither has been read.
+local function reported_max_entries(device, def)
+  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME)
+    or device:get_latest_state("main", capabilities.lockCodes.ID, capabilities.lockCodes.maxCodes.NAME)
+end
+
 -- Return true if the named table has reached its max_entries limit. A programming user, and the credential it owns,
--- is not one of the lock's user slots, so it does not count toward the limit.
+-- is not one of the lock's user slots, so it does not count toward the limit. When the lock's capacity is unknown
+-- (it did not answer UsersNumberGet and reported no maxCodes), the table is never full: the lock itself refuses a
+-- code it has no room for, and an assumed limit would refuse codes a lock with room for hundreds would take.
 function table_utils.is_full(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return true end
+  local max_entries = reported_max_entries(device, def)
+  if max_entries == nil then return false end
   local programming_users = {}
   for _, user in ipairs(table_utils.get_state(device, "users") or {}) do
     if user.userType == consts.PROGRAMMING_USER.USER_TYPE then programming_users[user.userIndex] = true end
@@ -170,7 +181,7 @@ function table_utils.is_full(device, table_name)
   for _, entry in ipairs(table_utils.get_state(device, def) or {}) do
     if not programming_users[entry.userIndex] then count = count + 1 end
   end
-  return count >= table_utils.get_max_entries(device, table_name)
+  return count >= max_entries
 end
 
 -- Add an entry to a named table. The entry must satisfy all required_keys for
