@@ -1,14 +1,24 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
 
-local ClearAliroReaderConfig = {}
+local UnboltDoor = {}
 
-ClearAliroReaderConfig.NAME = "ClearAliroReaderConfig"
-ClearAliroReaderConfig.ID = 0x0029
-ClearAliroReaderConfig.field_defs = {
+UnboltDoor.NAME = "UnboltDoor"
+UnboltDoor.ID = 0x0027
+UnboltDoor.field_defs = {
+  {
+    name = "pin_code",
+    field_id = 0,
+    is_nullable = false,
+    is_optional = true,
+    data_type = require "st.matter.data_types.OctetString1",
+  },
 }
 
-function ClearAliroReaderConfig:build_test_command_response(device, endpoint_id, status)
+function UnboltDoor:build_test_command_response(device, endpoint_id, status)
   return self._cluster:build_test_command_response(
     device,
     endpoint_id,
@@ -19,9 +29,9 @@ function ClearAliroReaderConfig:build_test_command_response(device, endpoint_id,
   )
 end
 
-function ClearAliroReaderConfig:init(device, endpoint_id)
+function UnboltDoor:init(device, endpoint_id, pin_code)
   local out = {}
-  local args = {}
+  local args = {pin_code}
   if #args > #self.field_defs then
     error(self.NAME .. " received too many arguments")
   end
@@ -40,8 +50,8 @@ function ClearAliroReaderConfig:init(device, endpoint_id)
     end
   end
   setmetatable(out, {
-    __index = ClearAliroReaderConfig,
-    __tostring = ClearAliroReaderConfig.pretty_print
+    __index = UnboltDoor,
+    __tostring = UnboltDoor.pretty_print
   })
   return self._cluster:build_cluster_command(
     device,
@@ -53,14 +63,9 @@ function ClearAliroReaderConfig:init(device, endpoint_id)
   )
 end
 
-function ClearAliroReaderConfig:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
-function ClearAliroReaderConfig:augment_type(base_type_obj)
+function UnboltDoor:augment_type(base_type_obj)
   local elems = {}
-  for _, v in ipairs(base_type_obj.elements) do
+  for _, v in ipairs(base_type_obj.elements or {}) do
     for _, field_def in ipairs(self.field_defs) do
       if field_def.field_id == v.field_id and
          field_def.is_nullable and
@@ -70,7 +75,7 @@ function ClearAliroReaderConfig:augment_type(base_type_obj)
         (field_def.is_optional and v.value == nil) then
         elems[field_def.name] = data_types.validate_or_build_type(v, field_def.data_type, field_def.field_name)
         if field_def.element_type ~= nil then
-          for i, e in ipairs(elems[field_def.name].elements) do
+          for i, e in ipairs(elems[field_def.name].elements or {}) do
             elems[field_def.name].elements[i] = data_types.validate_or_build_type(e, field_def.element_type)
           end
         end
@@ -80,12 +85,17 @@ function ClearAliroReaderConfig:augment_type(base_type_obj)
   base_type_obj.elements = elems
 end
 
-function ClearAliroReaderConfig:deserialize(tlv_buf)
+function UnboltDoor:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
   self:augment_type(data)
   return data
 end
 
-setmetatable(ClearAliroReaderConfig, {__call = ClearAliroReaderConfig.init})
+function UnboltDoor:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
+end
 
-return ClearAliroReaderConfig
+setmetatable(UnboltDoor, {__call = UnboltDoor.init})
+
+return UnboltDoor

@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -13,7 +16,7 @@ new_mt.__index.pretty_print = function(self)
     [self.RESOURCE_EXHAUSTED] = "RESOURCE_EXHAUSTED",
     [self.NOT_FOUND] = "NOT_FOUND",
   }
-  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or string.format("%d", self.value))
+  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or self.value)
 end
 new_mt.__tostring = new_mt.__index.pretty_print
 
@@ -33,7 +36,7 @@ DlStatus.INVALID_FIELD  = 0x85
 DlStatus.RESOURCE_EXHAUSTED  = 0x89
 DlStatus.NOT_FOUND  = 0x8B
 
-DlStatus.augment_type = function(cls, val)
+DlStatus.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 

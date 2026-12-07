@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local cluster_base = require "st.matter.cluster_base"
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
@@ -34,11 +37,6 @@ function LockState:subscribe(device, endpoint_id)
   )
 end
 
-function LockState:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
 function LockState:build_test_report_data(
   device,
   endpoint_id,
@@ -61,6 +59,11 @@ function LockState:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
   self:augment_type(data)
   return data
+end
+
+function LockState:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
 end
 
 setmetatable(LockState, {__call = LockState.new_value, __index = LockState.base_type})

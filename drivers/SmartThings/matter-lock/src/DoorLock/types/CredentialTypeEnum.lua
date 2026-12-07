@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -15,7 +18,7 @@ new_mt.__index.pretty_print = function(self)
     [self.ALIRO_EVICTABLE_ENDPOINT_KEY] = "ALIRO_EVICTABLE_ENDPOINT_KEY",
     [self.ALIRO_NON_EVICTABLE_ENDPOINT_KEY] = "ALIRO_NON_EVICTABLE_ENDPOINT_KEY",
   }
-  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or string.format("%d", self.value))
+  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or self.value)
 end
 new_mt.__tostring = new_mt.__index.pretty_print
 
@@ -39,7 +42,7 @@ CredentialTypeEnum.ALIRO_CREDENTIAL_ISSUER_KEY  = 0x06
 CredentialTypeEnum.ALIRO_EVICTABLE_ENDPOINT_KEY  = 0x07
 CredentialTypeEnum.ALIRO_NON_EVICTABLE_ENDPOINT_KEY  = 0x08
 
-CredentialTypeEnum.augment_type = function(cls, val)
+CredentialTypeEnum.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 

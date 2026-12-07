@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -9,7 +12,7 @@ new_mt.__index.pretty_print = function(self)
     [self.DUAL] = "DUAL",
     [self.TRI] = "TRI",
   }
-  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or string.format("%d", self.value))
+  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or self.value)
 end
 new_mt.__tostring = new_mt.__index.pretty_print
 
@@ -21,11 +24,10 @@ CredentialRuleEnum.SINGLE  = 0x00
 CredentialRuleEnum.DUAL  = 0x01
 CredentialRuleEnum.TRI  = 0x02
 
-CredentialRuleEnum.augment_type = function(cls, val)
+CredentialRuleEnum.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 
 setmetatable(CredentialRuleEnum, new_mt)
 
 return CredentialRuleEnum
-
