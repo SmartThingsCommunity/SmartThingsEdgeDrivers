@@ -16,11 +16,13 @@ local capability_handlers = require "lock_handlers.capabilities"
 local LockLifecycle = {}
 
 function LockLifecycle.device_added(driver, device)
-  if device:supports_capability(capabilities.lockCodes) and device._provisioning_state == "TYPED" then
+  if device._provisioning_state == "TYPED" then
     -- set the migrated field to true so new devices use lockCredentials/lockUsers from the start.
     -- auto-migration is only run for typed devices, as provisioned devices have already been onboarded,
     -- and should be migrated manually by the user.
-    device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
+    if device:supports_capability(capabilities.lockCodes) then
+      device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
+    end
     device:set_field(consts.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true }) -- persist the migration event in the datastore
   end
   -- set initial state
@@ -36,15 +38,22 @@ function LockLifecycle.init(driver, device)
   -- the capability state cache was wiped since the last driver run.
   table_utils.restore_from_persistent_store(device)
 
-  local lock_pins_supported_by_profile = device:supports_capability(capabilities.lockCodes)
+  local lock_pins_supported_by_profile = device:supports_capability(capabilities.lockCredentials)
   if lock_pins_supported_by_profile and device:get_field(consts.DRIVER_STATE.SLGA_MIGRATED) == true then
     -- ensure lockCodes capability state is reflected correctly for already migrated devices
-    device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
+    if device:supports_capability(capabilities.lockCodes) then
+      device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
+    end
     device:emit_event(capabilities.lockCredentials.supportedCredentials({ consts.CRED_TYPE_PIN }, { visibility = { displayed = false } }))
   elseif not lock_pins_supported_by_profile then
     -- generically fingerprinted profiles do not have any codes/users/credentials capabilities.
     -- We should check its PIN users if it should be re-profiled.
     device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
+  end
+
+  if device:get_latest_state("main", capabilities.lock.ID, capabilities.lock.supportedLockCommands.NAME) == nil then
+    -- no Zigbee lock currently supports unlatch
+    device:emit_event(capabilities.lock.supportedLockCommands({ "lock", "unlock" }, { visibility = { displayed = false } }))
   end
 
   -- retry sync on each driver init until it has been run to completion, in case of some kind of interruption (network, power, etc.)

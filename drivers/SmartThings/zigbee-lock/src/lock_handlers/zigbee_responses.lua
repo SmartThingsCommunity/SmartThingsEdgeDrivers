@@ -358,7 +358,7 @@ function ZigbeeHandlers.min_pin_code_length(driver, device, zb_rx)
 end
 
 function ZigbeeHandlers.number_of_pin_users_supported(driver, device, zb_rx)
-  if not device:supports_capability_by_id(capabilities.lockCodes.ID) and zb_rx.value > 0 then
+  if not device:supports_capability_by_id(capabilities.lockCredentials.ID) and zb_rx.value > 0 then
     -- this device was generically fingerprinted, but supports PIN users, so we should migrate it.
     device:try_update_metadata({ profile = "base-lock" })
   end

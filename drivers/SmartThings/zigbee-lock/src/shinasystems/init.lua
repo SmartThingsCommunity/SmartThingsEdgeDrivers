@@ -5,11 +5,10 @@ local capabilities      = require "st.capabilities"
 local clusters          = require "st.zigbee.zcl.clusters"
 local device_management = require "st.zigbee.device_management"
 
-local consts              = require "lock_utils.constants"
-local lock_utils          = require "lock_utils.utils"
-local tables              = require "lock_utils.tables"
-local capability_handlers = require "lock_handlers.capabilities"
-local zigbee_handlers     = require "lock_handlers.zigbee_responses"
+local consts          = require "lock_utils.constants"
+local lock_utils      = require "lock_utils.utils"
+local tables          = require "lock_utils.tables"
+local zigbee_handlers = require "lock_handlers.zigbee_responses"
 
 local Alarms             = clusters.Alarms
 local DoorLock           = clusters.DoorLock
@@ -17,43 +16,27 @@ local PowerConfiguration = clusters.PowerConfiguration
 local DoorState          = DoorLock.attributes.DoorState
 
 local PIN_USERS_SUPPORTED = 1
-
-local function emit_pin_users_supported(device)
-  device:emit_event(capabilities.lockCredentials.pinUsersSupported(PIN_USERS_SUPPORTED, { visibility = { displayed = false } }))
-  device:emit_event(capabilities.lockUsers.totalUsersSupported(PIN_USERS_SUPPORTED, { visibility = { displayed = false } }))
-end
-
--- The profile of the DLM-300Z does not have the deprecated lockCodes, which the default handler
--- requires to migrate a newly joined device to lockUsers/lockCredentials. It is migrated here.
-local function device_added(driver, device)
-  device:set_field(consts.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
-  driver.lifecycle_handlers.added(driver, device)
-end
+local PIN_USER_ID = 1
 
 local function device_init(driver, device)
-  -- A newly joined device is migrated when it is added. A device that joined before this sub-driver
-  -- existed is migrated here, as the DLM-300Z is always handled with lockUsers/lockCredentials.
-  local newly_migrated = not device:get_field(consts.DRIVER_STATE.SLGA_MIGRATED)
-  if newly_migrated then
-    device:set_field(consts.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
-  end
   driver.lifecycle_handlers.init(driver, device)
-  -- The DLM-300Z has no latch, and does not report the "not fully locked" or "unknown" state
-  device:emit_event(capabilities.lock.supportedLockValues({ "locked", "unlocked" }, { visibility = { displayed = false } }))
-  device:emit_event(capabilities.lock.supportedLockCommands({ "lock", "unlock" }, { visibility = { displayed = false } }))
-  -- It only reports whether its door is open or closed
-  device:emit_event(capabilities.doorState.supportedDoorStates({ "open", "closed" }, { visibility = { displayed = false } }))
-  if device:supports_capability(capabilities.lockCredentials) then
-    -- The default handler only reports the PIN support of a device that has lockCodes in its profile
-    device:emit_event(capabilities.lockCredentials.supportedCredentials({ consts.CRED_TYPE_PIN }, { visibility = { displayed = false } }))
-    emit_pin_users_supported(device)
+  -- The DLM-300Z does not report the "not fully locked" or "unknown" state
+  if device:get_latest_state("main", capabilities.lock.ID, capabilities.lock.supportedLockValues.NAME) == nil then
+    device:emit_event(capabilities.lock.supportedLockValues({ "locked", "unlocked" }, { visibility = { displayed = false } }))
   end
-  if newly_migrated then
-    driver:inject_capability_command(device, {
-      capability = capabilities.refresh.ID,
-      command = capabilities.refresh.commands.refresh.NAME,
-      args = {}
-    })
+  -- It only reports whether its door is open or closed
+  if device:supports_capability(capabilities.doorState) and
+    device:get_latest_state("main", capabilities.doorState.ID, capabilities.doorState.supportedDoorStates.NAME) == nil then
+    device:emit_event(capabilities.doorState.supportedDoorStates({ "open", "closed" }, { visibility = { displayed = false } }))
+  end
+  -- The DLM-300Z has a single PIN, at the user ID 1, and a SetPINCode must not be sent to it for
+  -- any other user ID. Without these states the number of PINs defaults to 20, so they are set
+  -- here in case the response to the read of NumberOfPINUsersSupported is lost.
+  if device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.pinUsersSupported.NAME) == nil then
+    device:emit_event(capabilities.lockCredentials.pinUsersSupported(PIN_USERS_SUPPORTED, { visibility = { displayed = false } }))
+  end
+  if device:get_latest_state("main", capabilities.lockUsers.ID, capabilities.lockUsers.totalUsersSupported.NAME) == nil then
+    device:emit_event(capabilities.lockUsers.totalUsersSupported(PIN_USERS_SUPPORTED, { visibility = { displayed = false } }))
   end
 end
 
@@ -75,11 +58,6 @@ local function do_configure(driver, device)
 
   device:emit_event(capabilities.battery.type("AA"))
   device:emit_event(capabilities.battery.quantity(4))
-end
-
-local function refresh(driver, device, command)
-  capability_handlers.refresh(driver, device, command)
-  device:send(DoorState:read(device))
 end
 
 local function finish_delete_all(device, succeeded)
@@ -104,7 +82,10 @@ local function finish_delete_all(device, succeeded)
   lock_utils.clear_busy_state(device)
 end
 
--- The DLM-300Z does not support ClearAllPINCodes, so its single PIN is cleared instead.
+-- The DLM-300Z has a single PIN, which is a regular user PIN and not a master code. As the
+-- DLM-300Z does not support ClearAllPINCodes, that PIN is cleared instead. It is cleared even
+-- when no credential is known, as ClearAllPINCodes would be, so that a PIN the driver has lost
+-- track of does not stay in the lock.
 local function delete_all_credentials(driver, device, command)
   if device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS) ~= consts.LOCK_USERS.DELETE_ALL then
     if lock_utils.is_device_busy(device) then
@@ -114,13 +95,8 @@ local function delete_all_credentials(driver, device, command)
     lock_utils.set_busy_state(device, consts.LOCK_CREDENTIALS.DELETE_ALL, command.args)
   end
 
-  local credential = (tables.get_state(device, "credentials") or {})[1]
-  if credential then
-    device:send(DoorLock.attributes.SendPINOverTheAir:write(device, true))
-    device:send(DoorLock.server.commands.ClearPINCode(device, credential.credentialIndex))
-  else
-    finish_delete_all(device, true) -- there is no PIN to clear
-  end
+  device:send(DoorLock.attributes.SendPINOverTheAir:write(device, true))
+  device:send(DoorLock.server.commands.ClearPINCode(device, PIN_USER_ID))
 end
 
 -- The response to the ClearPINCode that was sent to delete all the credentials
@@ -131,11 +107,6 @@ local function clear_pin_code_response(driver, device, zb_rx)
   else
     zigbee_handlers.clear_pin_code_response(driver, device, zb_rx)
   end
-end
-
--- The default handler switches a device without lockCodes to the base-lock profile
-local function number_of_pin_users_supported_handler(driver, device, value)
-  emit_pin_users_supported(device)
 end
 
 local function door_state_handler(driver, device, value)
@@ -149,16 +120,12 @@ end
 local shinasystems_lock_driver = {
   NAME = "ShinaSystem Lock",
   lifecycle_handlers = {
-    added = device_added,
     init = device_init,
     doConfigure = do_configure,
   },
   capability_handlers = {
     [capabilities.lockCredentials.ID] = {
       [capabilities.lockCredentials.commands.deleteAllCredentials.NAME] = delete_all_credentials,
-    },
-    [capabilities.refresh.ID] = {
-      [capabilities.refresh.commands.refresh.NAME] = refresh,
     },
   },
   zigbee_handlers = {
@@ -170,7 +137,6 @@ local shinasystems_lock_driver = {
     attr = {
       [DoorLock.ID] = {
         [DoorState.ID] = door_state_handler,
-        [DoorLock.attributes.NumberOfPINUsersSupported.ID] = number_of_pin_users_supported_handler,
       }
     }
   },

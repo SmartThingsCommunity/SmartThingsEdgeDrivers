@@ -1,10 +1,9 @@
 -- Copyright 2026 SmartThings, Inc.
 -- Licensed under the Apache License, Version 2.0
 --
--- Integration tests for the ShinaSystem DLM-300Z sub-driver. The device is always handled with
--- lockUsers/lockCredentials, and its profile does not have the deprecated lockCodes. A newly joined
--- device is therefore migrated when it is added, and a device that was not migrated yet is
--- migrated by the init of the sub-driver.
+-- Integration tests for the ShinaSystem DLM-300Z sub-driver. Its profile has lockUsers/lockCredentials
+-- and doorState, but not the deprecated lockCodes. A newly joined device is migrated by the default
+-- added handler, and only a migrated device is handled by the sub-driver.
 
 local test              = require "integration_test"
 local zigbee_test_utils = require "integration_test.zigbee_test_utils"
@@ -19,58 +18,57 @@ local constants          = require "lock_utils.constants"
 
 local DoorState = DoorLock.attributes.DoorState
 
-local mock_device = test.mock_device.build_test_zigbee_device({
-  profile = t_utils.get_profile_definition("base-lock-door-state.yml"),
-  zigbee_endpoints = {
-    [1] = {
-      id = 1,
-      manufacturer = "ShinaSystem",
-      model = "DLM-300Z",
-      server_clusters = { 0x0000, 0x0001, 0x0009, 0x0101 }
+local function build_mock_device(provisioning_state)
+  return test.mock_device.build_test_zigbee_device({
+    profile = t_utils.get_profile_definition("base-lock-door-state.yml"),
+    _provisioning_state = provisioning_state,
+    zigbee_endpoints = {
+      [1] = {
+        id = 1,
+        manufacturer = "ShinaSystem",
+        model = "DLM-300Z",
+        server_clusters = { 0x0000, 0x0001, 0x0009, 0x0101 }
+      }
     }
-  }
-})
+  })
+end
+
+local mock_device = build_mock_device()
+-- a freshly fingerprinted device
+local mock_device_typed = build_mock_device("TYPED")
 
 zigbee_test_utils.prepare_zigbee_env_info()
 
-local function make_test_init(migrated)
+local function make_test_init(device, migrated)
   return function()
     test.disable_startup_messages()
-    test.mock_device.add_test_device(mock_device)
+    test.mock_device.add_test_device(device)
     if migrated then
-      mock_device:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
+      device:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
     end
   end
 end
 
-test.set_test_init_function(make_test_init(true))
+test.set_test_init_function(make_test_init(mock_device, true))
 
-local function assert_migrated()
-  assert(mock_device:get_field(constants.DRIVER_STATE.SLGA_MIGRATED) == true, "the device should be migrated")
+-- the refresh of a device that has no PIN code length or number of PIN users state yet
+local function expect_refresh(device)
+  device = device or mock_device
+  test.socket.zigbee:__expect_send({ device.id, PowerConfiguration.attributes.BatteryPercentageRemaining:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.LockState:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, Alarms.attributes.AlarmCount:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, DoorState:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.MaxPINCodeLength:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.MinPINCodeLength:read(device) })
+  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(device) })
 end
 
--- the refresh of a device that has no PIN code length state yet. The number of PIN users is only
--- read as long as the init has not set it.
-local function expect_refresh(pin_users_known)
-  test.socket.zigbee:__expect_send({ mock_device.id, PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device) })
-  test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.LockState:read(mock_device) })
-  test.socket.zigbee:__expect_send({ mock_device.id, Alarms.attributes.AlarmCount:read(mock_device) })
-  test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.MaxPINCodeLength:read(mock_device) })
-  test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.MinPINCodeLength:read(mock_device) })
-  if not pin_users_known then
-    test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device) })
-  end
-  test.socket.zigbee:__expect_send({ mock_device.id, DoorState:read(mock_device) })
-end
-
--- the messages of every init: the default handler reads the number of PIN users as the profile has
--- no lockCodes, and the sub-driver reports the lock states and commands, the door states, the PIN
--- support and the single PIN of the DLM-300Z
+-- the messages of the first init: the default handler reports the PIN support and the lock commands,
+-- and the sub-driver reports the lock states, the door states and the single PIN of the DLM-300Z
 local function expect_init_events()
-  test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device) })
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main",
-      capabilities.lock.supportedLockValues({ "locked", "unlocked" }, { visibility = { displayed = false } }))
+      capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
   )
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main",
@@ -78,12 +76,26 @@ local function expect_init_events()
   )
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main",
-      capabilities.doorState.supportedDoorStates({ "open", "closed" }, { visibility = { displayed = false } }))
+      capabilities.lock.supportedLockValues({ "locked", "unlocked" }, { visibility = { displayed = false } }))
   )
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main",
-      capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
+      capabilities.doorState.supportedDoorStates({ "open", "closed" }, { visibility = { displayed = false } }))
   )
+  test.socket.capability:__expect_send(
+    mock_device:generate_test_message("main", capabilities.lockCredentials.pinUsersSupported(1, { visibility = { displayed = false } }))
+  )
+  test.socket.capability:__expect_send(
+    mock_device:generate_test_message("main", capabilities.lockUsers.totalUsersSupported(1, { visibility = { displayed = false } }))
+  )
+end
+
+-- the DLM-300Z reports a single PIN user
+local function receive_number_of_pin_users()
+  test.socket.zigbee:__queue_receive({
+    mock_device.id,
+    DoorLock.attributes.NumberOfPINUsersSupported:build_test_attr_report(mock_device, 1)
+  })
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main", capabilities.lockCredentials.pinUsersSupported(1, { visibility = { displayed = false } }))
   )
@@ -123,7 +135,8 @@ local function expect_command_result(capability, result)
   )
 end
 
--- the init sets the single PIN limit, then a PIN is added for a new user
+-- the init, then a PIN is added for a new user. The DLM-300Z does not report its number of PIN
+-- users here, as the single PIN must be kept without that report as well.
 local function init_and_add_pin()
   test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
   expect_init_events()
@@ -192,7 +205,7 @@ test.register_coroutine_test(
 -- ============================================================================
 
 test.register_coroutine_test(
-  "Refresh should also read the DoorState",
+  "Refresh should also read the DoorState, as the profile has doorState",
   function()
     test.socket.capability:__queue_receive({
       mock_device.id, { capability = "refresh", component = "main", command = "refresh", args = {} }
@@ -248,34 +261,41 @@ test.register_coroutine_test(
 -- ============================================================================
 
 test.register_coroutine_test(
-  "added: a newly joined device should be migrated, then refreshed by the default handler",
+  "added: a newly joined device should be migrated by the default handler, though its profile has no lockCodes",
   function()
-    test.socket.device_lifecycle:__queue_receive({ mock_device.id, "added" })
-    expect_refresh()
+    test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
+    expect_refresh(mock_device_typed)
     test.wait_for_events()
 
-    assert_migrated()
+    assert(mock_device_typed:get_field(constants.DRIVER_STATE.SLGA_MIGRATED) == true, "the device should be migrated")
   end,
-  { test_init = make_test_init(false) }
+  { test_init = make_test_init(mock_device_typed, false) }
 )
 
 test.register_coroutine_test(
-  "init: a device that was onboarded before should be migrated and refreshed",
+  "init: a device that was not migrated should be left to the legacy handlers, and not be migrated",
   function()
     test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
-    expect_init_events()
-    expect_refresh(true)
     test.wait_for_events()
-    assert_migrated()
+
+    assert(mock_device:get_field(constants.DRIVER_STATE.SLGA_MIGRATED) == nil, "the device should not be migrated")
   end,
-  { test_init = make_test_init(false) }
+  { test_init = make_test_init(mock_device, false) }
 )
 
 test.register_coroutine_test(
-  "init: a migrated device should only report what the DLM-300Z supports, and not be refreshed",
+  "init: a migrated device should report what the DLM-300Z supports only when it is not reported yet",
   function()
     test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
     expect_init_events()
+    test.wait_for_events()
+
+    -- only the PIN support is reported again by the default handler
+    test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
+    )
     test.wait_for_events()
   end
 )
@@ -310,26 +330,16 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "NumberOfPINUsersSupported should not switch the device to the base-lock profile",
+  "NumberOfPINUsersSupported should not switch the device to the base-lock profile, as the profile has lockCredentials",
   function()
-    test.socket.zigbee:__queue_receive({
-      mock_device.id,
-      DoorLock.attributes.NumberOfPINUsersSupported:build_test_attr_report(mock_device, 1)
-    })
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message("main", capabilities.lockCredentials.pinUsersSupported(1, { visibility = { displayed = false } }))
-    )
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message("main", capabilities.lockUsers.totalUsersSupported(1, { visibility = { displayed = false } }))
-    )
+    receive_number_of_pin_users()
     test.wait_for_events()
   end
 )
 
 test.register_coroutine_test(
-  "A second credential should be refused, as the DLM-300Z accepts a SetPINCode for a slot it does not have",
+  "A second credential should be refused without the NumberOfPINUsersSupported report, as the DLM-300Z has a single PIN",
   function()
-    -- the number of PIN users is set by the init, without it having been read from the device
     init_and_add_pin()
 
     -- no SetPINCode is sent for a second credential
@@ -401,7 +411,24 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "deleteAllUsers should not send anything to the lock when there is no PIN to clear",
+  "deleteAllCredentials should clear the PIN of the lock even when no credential is known",
+  function()
+    test.socket.capability:__queue_receive({
+      mock_device.id, { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} }
+    })
+    expect_clear_pin()
+    test.wait_for_events()
+
+    receive_clear_pin_response(DoorLock.types.DrlkPassFailStatus.PASS)
+    expect_credentials({})
+    expect_command_result(capabilities.lockCredentials,
+      { commandName = "deleteAllCredentials", statusCode = "success" })
+    test.wait_for_events()
+  end
+)
+
+test.register_coroutine_test(
+  "deleteAllUsers should clear the PIN of the lock even when the user has no credential",
   function()
     test.socket.capability:__queue_receive({
       mock_device.id, { capability = capabilities.lockUsers.ID, command = "addUser", args = { "Guest", "guest" } }
@@ -413,6 +440,10 @@ test.register_coroutine_test(
     test.socket.capability:__queue_receive({
       mock_device.id, { capability = capabilities.lockUsers.ID, command = "deleteAllUsers", args = {} }
     })
+    expect_clear_pin()
+    test.wait_for_events()
+
+    receive_clear_pin_response(DoorLock.types.DrlkPassFailStatus.PASS)
     expect_users({})
     expect_credentials({})
     expect_command_result(capabilities.lockUsers, { commandName = "deleteAllUsers", statusCode = "success" })
