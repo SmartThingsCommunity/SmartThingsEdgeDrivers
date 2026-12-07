@@ -42,7 +42,7 @@ local function extend_operation(device)
 end
 
 -- Report failure for the pending operation and finish it. A sync has no command result, so only it is finished.
-local function fail_operation(device)
+function lock_utils.fail_operation(device)
   local command = lock_utils.pending_command(device)
   if command == nil then return end
   if command ~= consts.SYNC.CODES_FROM_LOCK then
@@ -70,8 +70,8 @@ local function schedule_probe(device, token, probe_index, attempt)
     if pending == nil or pending.token ~= token then return end
     if attempt > consts.PROBE_ATTEMPTS then
       device.log.warn_with({ hub_logs = true }, string.format(
-        "no confirmation for %s of slot %s, giving up", lock_utils.pending_command(device), probe_index))
-      fail_operation(device)
+        "no answer to the probe for %s of slot %s, clearing it", lock_utils.pending_command(device), probe_index))
+      lock_utils.finish_operation(device)
       return
     end
     extend_operation(device)
@@ -117,6 +117,18 @@ function lock_utils.is_device_busy(device)
     return false
   end
   return true
+end
+
+-- Whether a Get report (returned after a post-command probe) of this slot contradicts the pending operation.
+function lock_utils.probe_contradicts_pending_operation(device, credential_index, occupied)
+  local pending = lock_utils.pending_operation(device)
+  if pending == nil or pending.probe_index ~= credential_index then return false end
+  local command = pending.command
+  if occupied then
+    return command == consts.LOCK_CREDENTIALS.DELETE or command == consts.LOCK_USERS.DELETE or
+    command == consts.LOCK_CREDENTIALS.DELETE_ALL or command == consts.LOCK_USERS.DELETE_ALL
+  end
+  return command == consts.LOCK_CREDENTIALS.ADD or command == consts.LOCK_CREDENTIALS.UPDATE
 end
 
 -- [[ DELETE ALL CONFIRMATION ]] --

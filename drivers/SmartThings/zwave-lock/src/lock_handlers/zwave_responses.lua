@@ -48,13 +48,17 @@ function ZwaveHandlers.user_code_report(driver, device, cmd)
     end
     lock_utils.continue_code_sync(device, user_code_occupied, user_code_available)
   elseif user_code_occupied then
-      -- Code slot is now occupied: add or update credential and associated user
+    if lock_utils.probe_contradicts_pending_operation(device, credential_index, true) then
+      lock_utils.fail_operation(device)
+    else
       lock_utils.set_credential_report_helper(device, credential_index)
+    end
   elseif user_code_available then
-    if command_in_progress == consts.LOCK_CREDENTIALS.ADD then
-      lock_utils.emit_command_result(device, capabilities.lockCredentials,
-        consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.FAILURE)
-      lock_utils.finish_operation(device)
+    if lock_utils.probe_contradicts_pending_operation(device, credential_index, false) then
+      if command_in_progress == consts.LOCK_CREDENTIALS.UPDATE then
+        lock_utils.delete_credential_report_helper(device, credential_index)
+      end
+      lock_utils.fail_operation(device)
     elseif command_in_progress == consts.LOCK_CREDENTIALS.DELETE or tables.find_entry(device, "credentials", credential_index) then
       lock_utils.delete_credential_report_helper(device, credential_index)
     end

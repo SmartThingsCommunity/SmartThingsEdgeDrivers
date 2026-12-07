@@ -418,7 +418,8 @@ test.register_coroutine_test(
     expect_set_pin_code(3, "pin03")
     test.wait_for_events()
 
-    test.socket.zwave:__queue_receive({ mock_device.id, UserCode:Report({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }) })
+    -- the lock reports the slot being added (3) as empty
+    test.socket.zwave:__queue_receive({ mock_device.id, UserCode:Report({ user_identifier = 3, user_id_status = UserCode.user_id_status.AVAILABLE }) })
 
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
