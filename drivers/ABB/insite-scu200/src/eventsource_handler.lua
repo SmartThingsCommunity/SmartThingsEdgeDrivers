@@ -1,5 +1,5 @@
 local log = require('log')
-local json = require('dkjson')
+local json = require('st.json')
 
 -- Local imports
 local EventSource = require "lunchbox.sse.eventsource"
@@ -15,9 +15,9 @@ function eventsource_handler.handle_sse_event(driver, bridge, msg)
     log.debug("eventsource_handler.handle_sse_event(): Handling SSE event (TYPE: " .. msg.type .. ", DATA: " .. msg.data .. ")")
 
     if msg.type == "valueChanged" then
-        local data = json.decode(msg.data)
+        local ok, data = pcall(json.decode, msg.data)
 
-        if data ~= nil and next(data) ~= nil then
+        if ok and type(data) == "table" and next(data) ~= nil then
             -- Find the device
             local device = nil
 
