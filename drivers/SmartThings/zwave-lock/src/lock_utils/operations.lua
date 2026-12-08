@@ -150,7 +150,7 @@ function operations.probe(device)
 end
 
 -- If the lock has not confirmed the operation by BUSY_TIMEOUT, read its slot back, and wait PROBE_TIMEOUT for the
--- answer. With no answer, the operation ends without a result: a lost answer is not a failure.
+-- answer. With no answer, the operation ends without a result.
 local function arm_deadline(device, token, attempt)
   local delay = attempt == 1 and operations.BUSY_TIMEOUT or operations.PROBE_TIMEOUT
   device.thread:call_with_delay(delay, function()
@@ -200,9 +200,6 @@ function operations.is_busy(device)
   end
   return true
 end
-
-
--- [[ RESOLUTION ]] --
 
 -- End the pending operation and emit its results. On success each result applies its change first.
 local function conclude(device, pending, operation, status)
