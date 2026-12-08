@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -39,7 +42,6 @@ end
 DaysMaskMap.unset_sunday = function(self)
   self.value = self.value & (~self.SUNDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_monday_set = function(self)
   return (self.value & self.MONDAY) ~= 0
 end
@@ -55,7 +57,6 @@ end
 DaysMaskMap.unset_monday = function(self)
   self.value = self.value & (~self.MONDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_tuesday_set = function(self)
   return (self.value & self.TUESDAY) ~= 0
 end
@@ -71,7 +72,6 @@ end
 DaysMaskMap.unset_tuesday = function(self)
   self.value = self.value & (~self.TUESDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_wednesday_set = function(self)
   return (self.value & self.WEDNESDAY) ~= 0
 end
@@ -87,7 +87,6 @@ end
 DaysMaskMap.unset_wednesday = function(self)
   self.value = self.value & (~self.WEDNESDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_thursday_set = function(self)
   return (self.value & self.THURSDAY) ~= 0
 end
@@ -103,7 +102,6 @@ end
 DaysMaskMap.unset_thursday = function(self)
   self.value = self.value & (~self.THURSDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_friday_set = function(self)
   return (self.value & self.FRIDAY) ~= 0
 end
@@ -119,7 +117,6 @@ end
 DaysMaskMap.unset_friday = function(self)
   self.value = self.value & (~self.FRIDAY & self.BASE_MASK)
 end
-
 DaysMaskMap.is_saturday_set = function(self)
   return (self.value & self.SATURDAY) ~= 0
 end
@@ -160,7 +157,7 @@ DaysMaskMap.mask_methods = {
   unset_saturday = DaysMaskMap.unset_saturday,
 }
 
-DaysMaskMap.augment_type = function(cls, val)
+DaysMaskMap.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 
