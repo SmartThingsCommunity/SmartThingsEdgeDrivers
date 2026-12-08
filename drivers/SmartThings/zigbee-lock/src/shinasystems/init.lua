@@ -29,9 +29,7 @@ local function device_init(driver, device)
     device:get_latest_state("main", capabilities.doorState.ID, capabilities.doorState.supportedDoorStates.NAME) == nil then
     device:emit_event(capabilities.doorState.supportedDoorStates({ "open", "closed" }, { visibility = { displayed = false } }))
   end
-  -- The DLM-300Z has a single PIN, at the user ID 1, and a SetPINCode must not be sent to it for
-  -- any other user ID. Without these states the number of PINs defaults to 20, so they are set
-  -- here in case the response to the read of NumberOfPINUsersSupported is lost.
+  -- The DLM-300Z has a single PIN, at the user ID 1.
   if device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.pinUsersSupported.NAME) == nil then
     device:emit_event(capabilities.lockCredentials.pinUsersSupported(PIN_USERS_SUPPORTED, { visibility = { displayed = false } }))
   end
