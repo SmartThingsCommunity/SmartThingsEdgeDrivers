@@ -172,6 +172,54 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
+  "windowShadeLevel setShadeLevel should send the inverted lift percentage",
+  function()
+    test.socket.capability:__queue_receive(
+      {
+        mock_device.id,
+        { capability = "windowShadeLevel", component = "main", command = "setShadeLevel", args = { 30 } }
+      }
+    )
+    test.socket.zigbee:__expect_send({
+      mock_device.id,
+      WindowCovering.server.commands.GoToLiftPercentage(mock_device, 70)
+    })
+  end,
+  {
+     min_api_version = 17
+  }
+)
+
+test.register_coroutine_test(
+  "windowShadePreset should send the inverted lift percentage of the preset level",
+  function()
+    test.socket.capability:__queue_receive(
+      {
+        mock_device.id,
+        { capability = "windowShadePreset", component = "main", command = "setPresetPosition", args = { 20 } }
+      }
+    )
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main", capabilities.windowShadePreset.position(20))
+    )
+    test.wait_for_events()
+    test.socket.capability:__queue_receive(
+      {
+        mock_device.id,
+        { capability = "windowShadePreset", component = "main", command = "presetPosition", args = {} }
+      }
+    )
+    test.socket.zigbee:__expect_send({
+      mock_device.id,
+      WindowCovering.server.commands.GoToLiftPercentage(mock_device, 80)
+    })
+  end,
+  {
+     min_api_version = 17
+  }
+)
+
+test.register_coroutine_test(
   "an attribute read should be sent after 30s of no response",
   function ()
     test.timer.__create_and_queue_test_time_advance_timer(30, "oneshot")

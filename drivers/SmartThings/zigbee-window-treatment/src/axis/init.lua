@@ -5,7 +5,7 @@
 
 local capabilities = require "st.capabilities"
 local device_management = require "st.zigbee.device_management"
-local window_shade_utils = require "window_shade_utils"
+local axis_utils = require "axis.axis_utils"
 local zcl_clusters = require "st.zigbee.zcl.clusters"
 local utils = require "st.utils"
 
@@ -15,29 +15,14 @@ local PowerConfiguration = zcl_clusters.PowerConfiguration
 local WindowCovering = zcl_clusters.WindowCovering
 
 local SOFTWARE_VERSION = "software_version"
-local DEFAULT_LEVEL = 0
 
 
 -- Commands
-local function window_shade_set_level(device, command, level)
-  local current_level = device:get_latest_state("main", capabilities.windowShadeLevel.ID, capabilities.windowShadeLevel.shadeLevel.NAME) or DEFAULT_LEVEL
-  device:emit_event(capabilities.windowShadeLevel.shadeLevel(level))
-  -- Opening or Closing
-  local windowShade = capabilities.windowShade.windowShade
-  device:emit_event(level > current_level and windowShade.opening() or windowShade.closing())
-  -- Send Zigbee command
+local function send_level(device, command, level)
   device:send_to_component(command.component, Level.server.commands.MoveToLevelWithOnOff(device, utils.round(level/100.0 * 254)))
 end
 
-local function window_shade_level_cmd_handler(driver, device, command)
-  local level = command.args.shadeLevel
-  window_shade_set_level(device, command, level)
-end
-
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  window_shade_set_level(device, command, level)
-end
+local window_shade_level_cmd_handler = axis_utils.build_set_level_handler(send_level)
 
 local function window_shade_pause_cmd(driver, device, command)
   device.thread:call_with_delay(5, function(d)
@@ -47,29 +32,18 @@ local function window_shade_pause_cmd(driver, device, command)
 end
 
 local function window_shade_open_cmd(driver, device, command)
-  window_shade_set_level(device, command, 100)
+  axis_utils.set_level(device, command, 100, send_level)
 end
 
 local function window_shade_close_cmd(driver, device, command)
-  window_shade_set_level(device, command, 0)
+  axis_utils.set_level(device, command, 0, send_level)
 end
 
 -- Common
-local function handle_window_shade(device, current_level)
-  local windowShade = capabilities.windowShade.windowShade
-  if current_level > 0 and current_level < 99 then
-    device:emit_event(windowShade.partially_open())
-  elseif current_level >= 99 then
-    device:emit_event(windowShade.open())
-  else
-    device:emit_event(windowShade.closed())
-  end
-end
-
 local function level_attr_handler(driver, device, value, zb_rx)
   local level = utils.round((value.value/254.0) * 100)
   device:emit_event(capabilities.windowShadeLevel.shadeLevel(level))
-  handle_window_shade(device, level)
+  axis_utils.handle_window_shade(device, level)
 end
 
 local do_refresh = function(self, device)
@@ -109,9 +83,6 @@ local axis_handler = {
   capability_handlers = {
     [capabilities.windowShadeLevel.ID] = {
       [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd_handler
-    },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
     },
     [capabilities.windowShade.ID] = {
       [capabilities.windowShade.commands.open.NAME] = window_shade_open_cmd,

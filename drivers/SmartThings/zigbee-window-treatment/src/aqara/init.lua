@@ -33,10 +33,6 @@ local APPLICATION_VERSION = "application_version"
 
 
 
-local function window_shade_level_cmd(driver, device, command)
-  aqara_utils.shade_level_cmd(driver, device, command)
-end
-
 local function set_initialized_state_handler(driver, device, command)
   -- update ui
   device:emit_event(deviceInitialization.initializedState.initializing())
@@ -58,12 +54,6 @@ local function set_initialized_state_handler(driver, device, command)
       device:send_to_component(command.component, WindowCovering.server.commands.GoToLiftPercentage(device, 100))
     end
   end)
-end
-
-local function shade_level_report_legacy_handler(driver, device, value, zb_rx)
-  -- for version 34
-  aqara_utils.emit_shade_level_event(device, value)
-  aqara_utils.emit_shade_event(device, value)
 end
 
 local function shade_level_report_handler(driver, device, value, zb_rx)
@@ -183,7 +173,7 @@ local aqara_window_treatment_handler = {
   },
   capability_handlers = {
     [capabilities.windowShadeLevel.ID] = {
-      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd
+      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = aqara_utils.shade_level_cmd
     },
     [deviceInitialization.ID] = {
       [setInitializedStateCommandName] = set_initialized_state_handler
@@ -195,7 +185,7 @@ local aqara_window_treatment_handler = {
   zigbee_handlers = {
     attr = {
       [WindowCovering.ID] = {
-        [WindowCovering.attributes.CurrentPositionLiftPercentage.ID] = shade_level_report_legacy_handler
+        [WindowCovering.attributes.CurrentPositionLiftPercentage.ID] = shade_level_report_handler -- for version 34
       },
       [AnalogOutput.ID] = {
         [AnalogOutput.attributes.PresentValue.ID] = shade_level_report_handler
