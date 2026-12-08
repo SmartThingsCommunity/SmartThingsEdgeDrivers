@@ -113,7 +113,7 @@ zigbeeManufacturer:
     manufacturer: Insta GmbH
     model: NEXENTRO Blinds Actuator
     deviceProfileName: window-treatment-profile
-  - id: "Third Reality/3RSB015BZ"
+  - id: "Third Reality/3RSB015BZ" # not WWST-certified
     deviceLabel: Third Reality Smart Blind
     manufacturer: Third Reality, Inc
     model: 3RSB015BZ
