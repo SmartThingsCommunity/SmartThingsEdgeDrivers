@@ -720,20 +720,20 @@ test.register_coroutine_test(
 
     -- the sync starts at 15 s and its probe wait is created then, so its test timer is queued just before
     test.mock_time.advance_time(14)
-    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(operations.BUSY_TIMEOUT, "oneshot")
     test.mock_time.advance_time(1)
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
     test.wait_for_events()
 
     -- no report: after BUSY_TIMEOUT the same Get is sent again
-    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 2)
-    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(operations.BUSY_TIMEOUT - 2)
+    test.timer.__create_and_queue_test_time_advance_timer(operations.PROBE_TIMEOUT, "oneshot")
     test.mock_time.advance_time(1)
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
     test.wait_for_events()
 
     -- still no report: the sync stops (no command result), keeping its persisted index to resume from
-    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.mock_time.advance_time(operations.PROBE_TIMEOUT)
     test.wait_for_events()
     assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
     assert(mock_device:get_field(constants.SYNC.CODE_INDEX) == 1)

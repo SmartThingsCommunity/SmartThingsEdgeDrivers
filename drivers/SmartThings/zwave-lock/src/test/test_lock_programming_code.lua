@@ -389,7 +389,7 @@ test.register_coroutine_test(
   "deleteAllCredentials: sends a single user identifier 0 clear, reads back only the guest code, and keeps the programming code",
   function()
     seed(yale_mock_device, { PROGRAMMING_USER_ENTRY, GUEST_USER }, { PROGRAMMING_CREDENTIAL, GUEST_CREDENTIAL })
-    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(operations.BUSY_TIMEOUT, "oneshot")
     test.socket.capability:__queue_receive({ yale_mock_device.id,
       { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} } })
     test.socket.zwave:__expect_send(UserCode:Set({
@@ -399,8 +399,8 @@ test.register_coroutine_test(
     test.wait_for_events()
 
     -- no confirmation: read back the guest code; the programming code is not part of the sweep
-    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 1)
-    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(operations.BUSY_TIMEOUT - 1)
+    test.timer.__create_and_queue_test_time_advance_timer(operations.PROBE_TIMEOUT, "oneshot")
     test.mock_time.advance_time(1)
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(yale_mock_device.id))
     test.wait_for_events()

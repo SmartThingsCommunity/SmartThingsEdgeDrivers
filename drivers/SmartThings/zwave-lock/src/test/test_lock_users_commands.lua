@@ -502,7 +502,7 @@ test.register_coroutine_test(
       { userIndex = 2, credentialIndex = 2, credentialType = "pin" },
     })
 
-    test.timer.__create_and_queue_test_time_advance_timer(constants.BUSY_TIMEOUT, "oneshot")
+    test.timer.__create_and_queue_test_time_advance_timer(operations.BUSY_TIMEOUT, "oneshot")
     test.socket.capability:__queue_receive({
       mock_device.id,
       { capability = capabilities.lockUsers.ID, command = "deleteAllUsers", args = {} },
@@ -511,8 +511,8 @@ test.register_coroutine_test(
     test.wait_for_events()
 
     -- no confirmation: read back the first recorded credential, which stands for the whole clear
-    test.mock_time.advance_time(constants.BUSY_TIMEOUT - 1)
-    test.timer.__create_and_queue_test_time_advance_timer(constants.PROBE_TIMEOUT, "oneshot")
+    test.mock_time.advance_time(operations.BUSY_TIMEOUT - 1)
+    test.timer.__create_and_queue_test_time_advance_timer(operations.PROBE_TIMEOUT, "oneshot")
     test.mock_time.advance_time(1)
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
     test.wait_for_events()
@@ -545,7 +545,7 @@ test.register_coroutine_test(
     test.wait_for_events()
 
     -- the read-back wait does not fail a delete-all that was confirmed
-    test.mock_time.advance_time(constants.PROBE_TIMEOUT)
+    test.mock_time.advance_time(operations.PROBE_TIMEOUT)
     test.wait_for_events()
   end,
   {

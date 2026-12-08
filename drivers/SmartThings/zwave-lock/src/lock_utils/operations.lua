@@ -23,6 +23,12 @@ local operations = {}
 
 -- the operation in progress: { command, args, slot, busy_since, token }
 operations.PENDING_OPERATION = "pendingOperation"
+-- How long a busy state lasts before it is considered stale.
+operations.BUSY_TIMEOUT = 10
+-- How long to wait for the report answering a probe.
+operations.PROBE_TIMEOUT = 3
+-- How many probes an operation sends before it is failed.
+operations.PROBE_ATTEMPTS = 1
 
 -- What the lock reported about the slot of the pending operation.
 operations.OCCUPIED  = "occupied"
@@ -146,11 +152,11 @@ end
 -- If the lock has not confirmed the operation by BUSY_TIMEOUT, read its slot back, and wait PROBE_TIMEOUT for the
 -- answer. With no answer, the operation ends without a result: a lost answer is not a failure.
 local function arm_deadline(device, token, attempt)
-  local delay = attempt == 1 and consts.BUSY_TIMEOUT or consts.PROBE_TIMEOUT
+  local delay = attempt == 1 and operations.BUSY_TIMEOUT or operations.PROBE_TIMEOUT
   device.thread:call_with_delay(delay, function()
     local pending = operations.pending(device)
     if pending == nil or pending.token ~= token then return end
-    if attempt > consts.PROBE_ATTEMPTS then
+    if attempt > operations.PROBE_ATTEMPTS then
       device.log.warn_with({ hub_logs = true }, string.format(
         "no answer to the probe for %s of slot %s, clearing it", pending.command, pending.slot))
       operations.finish(device)
@@ -187,7 +193,7 @@ end
 function operations.is_busy(device)
   local pending = operations.pending(device)
   if pending == nil then return false end
-  if os.time() - pending.busy_since > consts.BUSY_TIMEOUT then
+  if os.time() - pending.busy_since > operations.BUSY_TIMEOUT then
     device.log.warn_with({ hub_logs = true }, string.format("operation %s is stale, clearing it", pending.command))
     operations.finish(device)
     return false
