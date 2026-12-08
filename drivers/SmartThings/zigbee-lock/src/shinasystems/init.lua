@@ -81,9 +81,7 @@ local function finish_delete_all(device, succeeded)
 end
 
 -- The DLM-300Z has a single PIN, which is a regular user PIN and not a master code. As the
--- DLM-300Z does not support ClearAllPINCodes, that PIN is cleared instead. It is cleared even
--- when no credential is known, as ClearAllPINCodes would be, so that a PIN the driver has lost
--- track of does not stay in the lock.
+-- DLM-300Z does not support ClearAllPINCodes, that PIN is cleared instead.
 local function delete_all_credentials(driver, device, command)
   if device:get_field(consts.DRIVER_STATE.COMMAND_IN_PROGRESS) ~= consts.LOCK_USERS.DELETE_ALL then
     if lock_utils.is_device_busy(device) then
