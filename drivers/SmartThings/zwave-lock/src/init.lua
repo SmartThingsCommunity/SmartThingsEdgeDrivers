@@ -15,6 +15,7 @@ local Notification = (require "st.zwave.CommandClass.Notification")({version=3})
 local capabilities = require "st.capabilities"
 
 local consts              = require "lock_utils.constants"
+local code_sync           = require "lock_utils.code_sync"
 local lock_utils          = require "lock_utils.utils"
 local table_utils         = require "lock_utils.tables"
 local zwave_handlers      = require "lock_handlers.zwave_responses"
@@ -64,7 +65,7 @@ function LockLifecycle.init(driver, device)
 
   -- ensure our user/credential state is accurate to the current device state.
   -- the delay allows the number of supported users to be read first.
-  device.thread:call_with_delay(15, function() lock_utils.sync_device_state(device) end)
+  device.thread:call_with_delay(15, function() code_sync.sync_device_state(device) end)
 end
 
 function LockLifecycle.driver_switched(driver, device)

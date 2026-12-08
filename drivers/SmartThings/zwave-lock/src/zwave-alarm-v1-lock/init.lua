@@ -9,8 +9,7 @@ local Alarm = (require "st.zwave.CommandClass.Alarm")({ version = 1 })
 --- @type st.zwave.CommandClass.Battery
 local Battery = (require "st.zwave.CommandClass.Battery")({ version = 1 })
 
-local consts          = require "lock_utils.constants"
-local lock_utils      = require "lock_utils.utils"
+local operations      = require "lock_utils.operations"
 local tables          = require "lock_utils.tables"
 
 local METHOD = {
@@ -70,24 +69,18 @@ local function alarm_report_handler(driver, device, cmd)
     event.data = {method = METHOD.AUTO}
   elseif (alarm_type == 32) then
     -- all user codes have been deleted, which does not affect the programming code
-    lock_utils.delete_all_non_programming_entries(device, "credentials")
-    lock_utils.delete_all_non_programming_entries(device, "users")
+    operations.all_codes_cleared(device)
   elseif (alarm_type == 33) then
     -- credential has been deleted
-    lock_utils.delete_credential_report_helper(device, credential_index)
+    operations.code_cleared(device, credential_index)
 
   elseif (alarm_type == 13 or alarm_type == 112) then
     -- user code changed/set
-    lock_utils.set_credential_report_helper(device, credential_index)
+    operations.code_set(device, credential_index)
 
   elseif (alarm_type == 34 or alarm_type == 113) then
-    -- duplicate lock code. Log duplicate error
-    local command_in_progress = lock_utils.pending_command(device)
-    if command_in_progress then
-      lock_utils.emit_command_result(device, capabilities.lockCredentials,
-        command_in_progress, consts.COMMAND_RESULT.DUPLICATE)
-      lock_utils.finish_operation(device)
-    end
+    -- duplicate lock code
+    operations.resolve(device, nil, operations.DUPLICATE)
 
   elseif (alarm_type == 130) then
     -- batteries replaced

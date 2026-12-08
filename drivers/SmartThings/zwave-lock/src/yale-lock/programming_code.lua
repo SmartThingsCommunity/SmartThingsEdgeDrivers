@@ -13,11 +13,9 @@ local yale_programming_code = {
   SLOT = 251,
 }
 
--- Returns the credentialIndex of the programming code slot, or nil if the device is not a Yale lock.
+-- Returns the credentialIndex of the programming code slot
 function yale_programming_code.credential_index(device)
-  if device.zwave_manufacturer_id == yale_programming_code.MANUFACTURER_ID then
-    return yale_programming_code.SLOT
-  end
+  return yale_programming_code.SLOT
 end
 
 -- Read the programming code slot back from the lock, so the programming code is recorded even if it was set outside

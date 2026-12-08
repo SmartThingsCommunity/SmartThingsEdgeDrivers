@@ -11,8 +11,10 @@ local json              = require "st.json"
 local zw                = require "st.zwave"
 local table_utils       = require "lock_utils.tables"
 local constants         = require "lock_utils.constants"
+local operations        = require "lock_utils.operations"
 local Notification      = (require "st.zwave.CommandClass.Notification")({ version = 3 })
 local UserCode          = (require "st.zwave.CommandClass.UserCode")({ version = 1 })
+local Alarm             = (require "st.zwave.CommandClass.Alarm")({ version = 1 })
 local access_control_event = Notification.event.access_control
 
 test.disable_startup_messages()
@@ -303,7 +305,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "updateCredential: returns busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
+    mock_device:set_field(operations.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -678,7 +680,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteCredential: returns busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
+    mock_device:set_field(operations.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -746,7 +748,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteAllCredentials: emits busy when another operation is already in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
+    mock_device:set_field(operations.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -957,7 +959,7 @@ test.register_coroutine_test(
     -- no answer is not a failure: nothing is emitted, and the operation is cleared
     test.mock_time.advance_time(constants.PROBE_TIMEOUT)
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -983,7 +985,7 @@ test.register_coroutine_test(
 
     test.mock_time.advance_time(constants.PROBE_TIMEOUT)
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -1018,7 +1020,7 @@ test.register_coroutine_test(
 
     test.mock_time.advance_time(constants.PROBE_TIMEOUT)
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
 
     -- the unconfirmed delete leaves the credential in the table, so it can be deleted again
     test.socket.capability:__queue_receive({
@@ -1070,7 +1072,7 @@ test.register_coroutine_test(
   "addCredential: a stale operation is cleared without a result, and the new command proceeds",
   function()
     -- an add whose confirmation never came, started longer ago than BUSY_TIMEOUT
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION,
+    mock_device:set_field(operations.PENDING_OPERATION,
       { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time() - 60, token = 0 }, {})
 
     test.socket.capability:__queue_receive({
@@ -1109,7 +1111,7 @@ test.register_coroutine_test(
 
     test.mock_time.advance_time(constants.PROBE_TIMEOUT)
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -1160,7 +1162,7 @@ test.register_coroutine_test(
     test.socket.zwave:__queue_receive({ mock_device.id, empty_slot_report(1) })
     expect_failure("addCredential")
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -1210,7 +1212,7 @@ test.register_coroutine_test(
         capabilities.lockUsers.users({}, { visibility = { displayed = false } })))
     expect_failure("updateCredential")
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -1227,7 +1229,7 @@ test.register_coroutine_test(
     test.socket.zwave:__queue_receive({ mock_device.id, occupied_slot_report() })
     expect_failure("deleteCredential")
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )
@@ -1253,7 +1255,112 @@ test.register_coroutine_test(
     test.socket.zwave:__queue_receive({ mock_device.id, occupied_slot_report() })
     expect_failure("deleteAllCredentials")
     test.wait_for_events()
-    assert(mock_device:get_field(constants.DRIVER_STATE.PENDING_OPERATION) == nil)
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
+  end,
+  { min_api_version = 15 }
+)
+
+-- ============================================================================
+-- a report settles the pending operation only if it is about the operation's slot
+-- ============================================================================
+
+test.register_coroutine_test(
+  "addCredential: an occupied report for another slot is recorded as a lock change and does not confirm the add",
+  function()
+    queue_add_credential_and_expect_set()
+
+    test.socket.zwave:__queue_receive({ mock_device.id, UserCode:Report({
+      user_identifier = 5,
+      user_id_status = UserCode.user_id_status.ENABLED_GRANT_ACCESS,
+      user_code = "9999",
+    }) })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials(
+          { { userIndex = 1, credentialIndex = 5, credentialType = "pin", credentialName = "Guest 1" } },
+          { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockUsers.users(
+          { { userIndex = 1, userName = "Guest 1", userType = "guest" } },
+          { visibility = { displayed = false } })))
+    test.wait_for_events()
+
+    -- the add is still pending: its own slot confirms it, for a new user
+    queue_user_code_added(1)
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials({
+          { userIndex = 1, credentialIndex = 5, credentialType = "pin", credentialName = "Guest 1" },
+          { userIndex = 2, credentialIndex = 1, credentialType = "pin", credentialName = "Guest 2" },
+        }, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockUsers.users({
+          { userIndex = 1, userName = "Guest 1", userType = "guest" },
+          { userIndex = 2, userName = "Guest 2", userType = "guest" },
+        }, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "addCredential", statusCode = "success", userIndex = 2, credentialIndex = 1 },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "deleteCredential: is busy while a deleteUser is pending, and sends nothing",
+  function()
+    seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+    seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin", credentialName = "Alice" } })
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockUsers.ID, command = "deleteUser", args = { 1 } },
+    })
+    expect_clear_pin_code(1)
+    test.wait_for_events()
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteCredential", args = { 1, "pin" } },
+    })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteCredential", statusCode = "busy" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "deleteAllCredentials: an Alarm v1 all codes deleted report confirms the clear at once",
+  function()
+    seed_users({ { userIndex = 1, userName = "Alice", userType = "guest" } })
+    seed_credentials({ { userIndex = 1, credentialIndex = 1, credentialType = "pin" } })
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteAllCredentials", args = {} },
+    })
+    expect_clear_pin_code(0)
+    test.wait_for_events()
+
+    test.socket.zwave:__queue_receive({ mock_device.id, Alarm:Report({ alarm_type = 32 }) })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials({}, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "deleteAllCredentials", statusCode = "success" },
+          { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )

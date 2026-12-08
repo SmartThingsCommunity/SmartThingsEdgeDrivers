@@ -12,8 +12,10 @@ local Notification = (require "st.zwave.CommandClass.Notification")({version=3})
 local UserCode = (require "st.zwave.CommandClass.UserCode")({version=1})
 local TamperDefaults = require "st.zwave.defaults.tamperAlert"
 
+local code_sync  = require "lock_utils.code_sync"
 local consts     = require "lock_utils.constants"
 local lock_utils = require "lock_utils.utils"
+local operations = require "lock_utils.operations"
 local tables     = require "lock_utils.tables"
 
 
@@ -23,18 +25,11 @@ local ZwaveHandlers = {}
 -- [[ USER CODE COMMAND CLASS ]]
 
 function ZwaveHandlers.user_code_report(driver, device, cmd)
-  -- zw report values
   local credential_index = cmd.args.user_identifier
-  local user_id_status = cmd.args.user_id_status
-
-  -- cached values from capability command
-  local command_in_progress = lock_utils.pending_command(device)
-
-  -- Determine boolean states of user code slot
   local user_code_occupied = lock_utils.is_code_occupied(cmd)
-  local user_code_available = user_id_status == UserCode.user_id_status.AVAILABLE
+  local user_code_available = cmd.args.user_id_status == UserCode.user_id_status.AVAILABLE
 
-  if command_in_progress == consts.SYNC.CODES_FROM_LOCK then
+  if operations.pending_command(device) == consts.SYNC.CODES_FROM_LOCK then
     local code_index = device:get_field(consts.SYNC.CODE_INDEX)
     if code_index == nil then return end
     if credential_index < code_index then
@@ -46,22 +41,11 @@ function ZwaveHandlers.user_code_report(driver, device, cmd)
       user_code_occupied = false
       user_code_available = true
     end
-    lock_utils.continue_code_sync(device, user_code_occupied, user_code_available)
+    code_sync.continue_code_sync(device, user_code_occupied, user_code_available)
   elseif user_code_occupied then
-    if lock_utils.probe_contradicts_pending_operation(device, credential_index, true) then
-      lock_utils.fail_operation(device)
-    else
-      lock_utils.set_credential_report_helper(device, credential_index)
-    end
+    operations.code_set(device, credential_index)
   elseif user_code_available then
-    if lock_utils.probe_contradicts_pending_operation(device, credential_index, false) then
-      if command_in_progress == consts.LOCK_CREDENTIALS.UPDATE then
-        lock_utils.delete_credential_report_helper(device, credential_index)
-      end
-      lock_utils.fail_operation(device)
-    elseif command_in_progress == consts.LOCK_CREDENTIALS.DELETE or tables.find_entry(device, "credentials", credential_index) then
-      lock_utils.delete_credential_report_helper(device, credential_index)
-    end
+    operations.code_cleared(device, credential_index)
   end
 end
 
@@ -83,42 +67,18 @@ function ZwaveHandlers.user_code_event_handler(driver, device, cmd)
   local event = cmd.args.event
   local credential_index = tonumber(lock_utils.get_code_id_from_notification_event(
     cmd.args.event_parameter, cmd.args.v1_alarm_level))
-  -- cached value from capability event, if applicable
-  local command_in_progress = lock_utils.pending_command(device)
   -- This type includes many lock-related events, way too many to list,
   -- including user code changes and door operations
   local access_control_event = Notification.event.access_control
 
   if event == access_control_event.ALL_USER_CODES_DELETED then
-    if command_in_progress == consts.LOCK_CREDENTIALS.DELETE_ALL or command_in_progress == consts.LOCK_USERS.DELETE_ALL then
-      -- confirms the delete-all in progress; this also clears the tables
-      lock_utils.complete_delete_all(device)
-    else
-      -- Deleting all user codes does not affect the programming code.
-      lock_utils.delete_all_non_programming_entries(device, "credentials")
-      lock_utils.delete_all_non_programming_entries(device, "users")
-    end
-
+    operations.all_codes_cleared(device)
   elseif event == access_control_event.SINGLE_USER_CODE_DELETED then
-    lock_utils.delete_credential_report_helper(device, credential_index)
-
+    operations.code_cleared(device, credential_index)
   elseif event == access_control_event.NEW_USER_CODE_ADDED then
-    lock_utils.set_credential_report_helper(device, credential_index)
-
-  elseif event == access_control_event.NEW_PROGRAM_CODE_ENTERED_UNIQUE_CODE_FOR_LOCK_CONFIGURATION then
-    -- aka "programming code" changed
-    if command_in_progress == consts.LOCK_CREDENTIALS.UPDATE then
-      lock_utils.emit_command_result(device, capabilities.lockCredentials,
-        consts.LOCK_CREDENTIALS.UPDATE, consts.COMMAND_RESULT.SUCCESS)
-      lock_utils.finish_operation(device)
-    end
-
+    operations.code_set(device, credential_index)
   elseif event == access_control_event.NEW_USER_CODE_NOT_ADDED_DUE_TO_DUPLICATE_CODE then
-    if command_in_progress then
-      lock_utils.emit_command_result(device, capabilities.lockCredentials,
-        consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.DUPLICATE)
-      lock_utils.finish_operation(device)
-    end
+    operations.resolve(device, nil, operations.DUPLICATE)
   end
 end
 

@@ -5,11 +5,10 @@ local capabilities = require "st.capabilities"
 local cc = require "st.zwave.CommandClass"
 
 local Notification = (require "st.zwave.CommandClass.Notification")({version=3})
-local UserCode = (require "st.zwave.CommandClass.UserCode")({version=1})
 local access_control_event = Notification.event.access_control
 
 local consts          = require "lock_utils.constants"
-local lock_utils      = require "lock_utils.utils"
+local operations      = require "lock_utils.operations"
 local tables          = require "lock_utils.tables"
 local zwave_handlers  = require "lock_handlers.zwave_responses"
 
@@ -20,10 +19,9 @@ local function notification_report_handler(self, device, cmd)
     if event_code == access_control_event.AUTO_LOCK_NOT_FULLY_LOCKED_OPERATION then
       event = capabilities.lock.lock.unlocked()
     elseif event_code == access_control_event.NEW_USER_CODE_ADDED then
-      local credential_args = lock_utils.pending_args(device)
-      local command_in_progress = lock_utils.pending_command(device)
-      if command_in_progress == consts.LOCK_CREDENTIALS.ADD and credential_args ~= nil then
-        device:send(UserCode:Get({ user_identifier = credential_args.credentialIndex }))
+      -- the notification does not confirm a pending add on its own
+      if operations.pending_command(device) == consts.LOCK_CREDENTIALS.ADD then
+        operations.probe(device)
         return
       end
     elseif event_code == access_control_event.NEW_PROGRAM_CODE_ENTERED_UNIQUE_CODE_FOR_LOCK_CONFIGURATION then

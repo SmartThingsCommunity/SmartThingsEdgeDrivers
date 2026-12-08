@@ -13,6 +13,7 @@ local Association = (require "st.zwave.CommandClass.Association")({version=1})
 local consts          = require "lock_utils.constants"
 local tables          = require "lock_utils.tables"
 local lock_utils      = require "lock_utils.utils"
+local operations      = require "lock_utils.operations"
 local zwave_handlers  = require "lock_handlers.zwave_responses"
 local cap_handlers    = require "lock_handlers.capabilities"
 
@@ -60,37 +61,23 @@ local function is_code_masked(cmd)
   return cmd.args.user_code == nil or cmd.args.user_code == "**********"
 end
 
--- Returns true when `command_in_progress` is an addCredential or updateCredential and `cmd` reports the slot that
--- command is setting, with the given user ID status.
-local function is_pending_set_report(device, cmd, command_in_progress, status)
-  if command_in_progress ~= consts.LOCK_CREDENTIALS.ADD and command_in_progress ~= consts.LOCK_CREDENTIALS.UPDATE then
-    return false
-  end
-  local credential_args = lock_utils.pending_args(device) or {}
-  return cmd.args.user_id_status == status and cmd.args.user_identifier == credential_args.credentialIndex
-end
-
 local function user_code_report_handler(self, device, cmd)
-  local command_in_progress = lock_utils.pending_command(device)
-  if cmd.args.user_identifier == 0 and cmd.args.user_id_status == user_id_status.AVAILABLE then
+  local slot = cmd.args.user_identifier
+  if slot == 0 and cmd.args.user_id_status == user_id_status.AVAILABLE then
     -- the master code changed, which wipes every code on the lock
     tables.delete_all_entries(device, "credentials")
     tables.delete_all_entries(device, "users")
     return
   end
   -- Schlage refuses a PIN that is already in use by answering the Set with STATUS_NOT_AVAILABLE (and a code of
-  -- zeros) for the slot, and sends no notification. The slot keeps whatever it held before.
-  if is_pending_set_report(device, cmd, command_in_progress, user_id_status.STATUS_NOT_AVAILABLE) then
-    lock_utils.emit_command_result(device, capabilities.lockCredentials, command_in_progress,
-      consts.COMMAND_RESULT.DUPLICATE)
-    lock_utils.finish_operation(device)
+  -- zeros) for the slot, and sends no notification.
+  if cmd.args.user_id_status == user_id_status.STATUS_NOT_AVAILABLE
+      and operations.resolve(device, slot, operations.DUPLICATE) then
     return
   end
-  -- A masked occupied report is only used by a sync or by the add or update pending on that slot. Any other one
-  -- is ignored, as the generic handler would apply it to whatever command is pending, whichever slot it names.
   if lock_utils.is_code_occupied(cmd) and is_code_masked(cmd)
-      and command_in_progress ~= consts.SYNC.CODES_FROM_LOCK
-      and not is_pending_set_report(device, cmd, command_in_progress, user_id_status.ENABLED_GRANT_ACCESS) then
+      and operations.pending_command(device) ~= consts.SYNC.CODES_FROM_LOCK then
+    operations.resolve(device, slot, operations.OCCUPIED)
     return
   end
   zwave_handlers.user_code_report(self, device, cmd)

@@ -4,7 +4,6 @@
 local lock_constants = {}
 
 lock_constants.DRIVER_STATE = {
-  PENDING_OPERATION = "pendingOperation", -- data for operation in progress; includes { command, args, busy_since, token }
   SLGA_MIGRATED = "slgaMigrated",
 }
 

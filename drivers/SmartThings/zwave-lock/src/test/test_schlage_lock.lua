@@ -6,6 +6,7 @@ local t_utils      = require "integration_test.utils"
 local capabilities = require "st.capabilities"
 local zw           = require "st.zwave"
 local constants    = require "lock_utils.constants"
+local operations   = require "lock_utils.operations"
 local zw_test_utils = require "integration_test.zwave_test_utils"
 
 --- @type st.zwave.CommandClass.UserCode
@@ -249,7 +250,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "Masked occupied USER_CODE_REPORT during code sync advances to the next slot",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
+    mock_device:set_field(operations.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 1, {})
 
     test.socket.zwave:__queue_receive({
@@ -614,6 +615,35 @@ test.register_coroutine_test(
         capabilities.lockUsers.users({}, { visibility = { displayed = false } }))
     )
     test.wait_for_events()
+  end,
+  { min_api_version = 15 }
+)
+
+test.register_coroutine_test(
+  "deleteCredential: a masked occupied report for the slot shows the code is still there, and fails the delete",
+  function()
+    mock_device:set_field(PIN_LENGTH_FROM_DEVICE, true, { persist = true })
+    add_credential("1234")
+    expect_set_pin_code(1, "1234")
+    test.wait_for_events()
+    queue_masked_occupied_report(1)
+    expect_guest_1_added()
+    test.wait_for_events()
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "deleteCredential", args = { 1, "pin" } },
+    })
+    test.socket.zwave:__expect_send(UserCode:Set({
+      user_identifier = 1,
+      user_id_status  = UserCode.user_id_status.AVAILABLE,
+    }):build_test_tx(mock_device.id))
+    test.wait_for_events()
+
+    queue_masked_occupied_report(1)
+    expect_command_result("deleteCredential", "failure")
+    test.wait_for_events()
+    assert(mock_device:get_field(operations.PENDING_OPERATION) == nil)
   end,
   { min_api_version = 15 }
 )

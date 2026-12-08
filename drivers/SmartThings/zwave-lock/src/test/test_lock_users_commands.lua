@@ -10,6 +10,7 @@ local capabilities      = require "st.capabilities"
 local zw                = require "st.zwave"
 local table_utils       = require "lock_utils.tables"
 local constants         = require "lock_utils.constants"
+local operations        = require "lock_utils.operations"
 local UserCode          = (require "st.zwave.CommandClass.UserCode")({ version = 1 })
 local json              = require "st.json"
 
@@ -486,7 +487,7 @@ test.register_coroutine_test(
     })
 
 -- ============================================================================
--- deleteAllUsers  (injects deleteAllCredentials → ClearAllPINCodes z-wave flow)
+-- deleteAllUsers  (one clear of every slot, reported for both users and credentials)
 -- ============================================================================
 
 test.register_coroutine_test(
@@ -516,7 +517,7 @@ test.register_coroutine_test(
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device.id))
     test.wait_for_events()
 
-    -- it reads clear, which completes the delete-all; both tables are cleared and both results are emitted
+    -- it reads clear, which completes the delete-all; both tables are cleared, then both results are emitted
     test.socket.zwave:__queue_receive({ mock_device.id,
       UserCode:Report({ user_identifier = 1, user_id_status = UserCode.user_id_status.AVAILABLE }) })
     test.socket.capability:__expect_send(
@@ -525,14 +526,14 @@ test.register_coroutine_test(
     )
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials({}, { visibility = { displayed = false } }))
+    )
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
         capabilities.lockUsers.commandResult(
           { commandName = "deleteAllUsers", statusCode = "success" },
           { state_change = true, visibility = { displayed = false } }
         ))
-    )
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message("main",
-        capabilities.lockCredentials.credentials({}, { visibility = { displayed = false } }))
     )
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
@@ -554,7 +555,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "deleteAllUsers: emits busy when another lock command is in progress",
   function()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
+    mock_device:set_field(operations.PENDING_OPERATION, { command = constants.LOCK_CREDENTIALS.ADD, args = {}, busy_since = os.time(), token = 0 }, {})
 
     test.socket.capability:__queue_receive({
       mock_device.id,
@@ -666,8 +667,7 @@ test.register_coroutine_test(
       { userIndex = 3, credentialIndex = 3, credentialType = "pin" },
     })
 
-    -- Delete user at index 2.  The handler finds a linked credential and injects
-    -- deleteCredential, which sends ClearPINCode to the lock.
+    -- Delete user at index 2.  The handler finds its credential and clears that slot on the lock.
     test.socket.capability:__queue_receive({
       mock_device.id,
       { capability = capabilities.lockUsers.ID, command = "deleteUser", args = { 2 } },
@@ -701,7 +701,7 @@ test.register_coroutine_test(
     )
     assert(table_utils.delete_entry(mock_device, "credentials", 2) == constants.COMMAND_RESULT.SUCCESS)
     test.wait_for_events()
-    mock_device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, nil, {})
+    mock_device:set_field(operations.PENDING_OPERATION, nil, {})
 
     -- Re-add a user.  next_index sees occupied = {1, 3} and assigns index 2.
     test.socket.capability:__queue_receive({

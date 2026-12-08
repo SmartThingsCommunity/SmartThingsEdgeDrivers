@@ -12,6 +12,7 @@ local capabilities      = require "st.capabilities"
 local json              = require "st.json"
 local zw                = require "st.zwave"
 local constants         = require "lock_utils.constants"
+local operations        = require "lock_utils.operations"
 local Notification      = (require "st.zwave.CommandClass.Notification")({ version = 3 })
 local UserCode          = (require "st.zwave.CommandClass.UserCode")({ version = 1 })
 local UserCodeV2        = (require "st.zwave.CommandClass.UserCode")({ version = 2 })
@@ -147,7 +148,8 @@ test.register_coroutine_test(
     test.wait_for_events()
 
     queue_programming_code_changed(yale_mock_device)
-    expect_credential_result(yale_mock_device, { commandName = "updateCredential", statusCode = "success" })
+    expect_credential_result(yale_mock_device,
+      { commandName = "updateCredential", statusCode = "success", userIndex = 251, credentialIndex = 251 })
     test.wait_for_events()
   end,
   {
@@ -492,7 +494,7 @@ test.register_coroutine_test(
 )
 
 local function start_sync(device, code_index)
-  device:set_field(constants.DRIVER_STATE.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
+  device:set_field(operations.PENDING_OPERATION, { command = constants.SYNC.CODES_FROM_LOCK, args = {}, busy_since = os.time(), token = 0 }, {})
   device:set_field(constants.SYNC.CODE_INDEX, code_index, {})
 end
 

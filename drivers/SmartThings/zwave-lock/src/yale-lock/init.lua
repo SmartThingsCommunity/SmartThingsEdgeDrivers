@@ -7,6 +7,7 @@ local UserCode       = (require "st.zwave.CommandClass.UserCode")({version=1})
 
 local consts         = require "lock_utils.constants"
 local lock_utils     = require "lock_utils.utils"
+local operations     = require "lock_utils.operations"
 local tables         = require "lock_utils.tables"
 local yale_programming_code     = require "yale-lock.programming_code"
 local zwave_handlers = require "lock_handlers.zwave_responses"
@@ -14,7 +15,7 @@ local zwave_handlers = require "lock_handlers.zwave_responses"
 -- Yale locks keep their programming code in a user code slot that is not one of the lock's user slots. It is exposed
 -- like any other credential, owned by a user that has the same index and the programming code userType.
 local function is_programming_credential(device, credential_index)
-  return credential_index ~= nil and credential_index == yale_programming_code.credential_index(device)
+  return credential_index == yale_programming_code.credential_index(device)
 end
 
 -- Add the programming code credential and the user that owns it. Both use the programming code slot as their index,
@@ -43,15 +44,14 @@ end
 -- True if an update of the programming code is waiting on the lock. The lock confirms it like any other
 -- credential, so its reports go to the generic handlers.
 local function is_programming_change_in_progress(device)
-  local command_in_progress = lock_utils.pending_command(device)
-  local credential_args = lock_utils.pending_args(device) or {}
-  return command_in_progress == consts.LOCK_CREDENTIALS.UPDATE and
-    is_programming_credential(device, credential_args.credentialIndex)
+  local pending = operations.pending(device)
+  return pending ~= nil and pending.command == consts.LOCK_CREDENTIALS.UPDATE and
+    is_programming_credential(device, pending.slot)
 end
 
 local function user_code_report(driver, device, cmd)
   local credential_index = cmd.args.user_identifier
-  local command_in_progress = lock_utils.pending_command(device)
+  local command_in_progress = operations.pending_command(device)
   local occupied = lock_utils.is_code_occupied(cmd)
 
   -- The generic sync handler treats a report for any other index as an empty slot and moves on, which would skip
@@ -75,7 +75,7 @@ local function user_code_report(driver, device, cmd)
   end
 
   zwave_handlers.user_code_report(driver, device, cmd)
-  if syncing and lock_utils.pending_command(device) ~= consts.SYNC.CODES_FROM_LOCK then
+  if syncing and operations.pending_command(device) ~= consts.SYNC.CODES_FROM_LOCK then
     -- the sync is finished. The programming code slot is outside the lock's user code slots, so it is read separately.
     yale_programming_code.read_programming_code(device)
   end
@@ -84,6 +84,10 @@ end
 local function notification_report(driver, device, cmd)
   if cmd.args.notification_type == Notification.notification_type.ACCESS_CONTROL then
     local access_control_event = Notification.event.access_control
+    local programming_slot = yale_programming_code.credential_index(device)
+    if cmd.args.event == access_control_event.NEW_PROGRAM_CODE_ENTERED_UNIQUE_CODE_FOR_LOCK_CONFIGURATION then
+      operations.resolve(device, programming_slot, operations.OCCUPIED)
+    end
     if cmd.args.event == access_control_event.NEW_USER_CODE_ADDED and
        is_programming_credential(device, tonumber(lock_utils.get_code_id_from_notification_event(
          cmd.args.event_parameter, cmd.args.v1_alarm_level))) and not is_programming_change_in_progress(device) then
