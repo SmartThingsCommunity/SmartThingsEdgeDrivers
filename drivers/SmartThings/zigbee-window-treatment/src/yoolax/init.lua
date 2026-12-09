@@ -7,7 +7,6 @@ local zcl_clusters = require "st.zigbee.zcl.clusters"
 local zcl_global_commands = require "st.zigbee.zcl.global_commands"
 local Status = require "st.zigbee.generated.types.ZclStatus"
 local WindowCovering = zcl_clusters.WindowCovering
-local window_shade_utils = require "window_shade_utils"
 
 local device_management = require "st.zigbee.device_management"
 
@@ -41,7 +40,7 @@ local function set_shade_level(driver, device, value, command)
 
   local timer = device:get_field(LEVEL_UPDATE_TIMEOUT)
   if timer then
-    device.thread.cancel_timer(timer)
+    device.thread:cancel_timer(timer)
   end
   timer = device.thread:call_with_delay(30, function ()
     -- for some reason the device isn't updating us about its state so we'll send another bind request
@@ -54,12 +53,7 @@ local function set_shade_level(driver, device, value, command)
 end
 
 local function window_shade_level_cmd(driver, device, command)
-  set_shade_level(driver, device, command.value, command)
-end
-
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  set_shade_level(driver, device, level, command)
+  set_shade_level(driver, device, command.args.shadeLevel, command)
 end
 
 local function set_window_shade_level(level)
@@ -117,14 +111,13 @@ end
 local yoolax_window_shade = {
   NAME = "yoolax window shade",
   capability_handlers = {
+    [capabilities.windowShadeLevel.ID] = {
+      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd
+    },
     [capabilities.windowShade.ID] = {
-      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd,
       [capabilities.windowShade.commands.open.NAME] = set_window_shade_level(100), -- a report of 0 = open
       [capabilities.windowShade.commands.close.NAME] = set_window_shade_level(0), -- a report of 100 = closed
     },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
-    }
   },
   zigbee_handlers = {
     attr = {

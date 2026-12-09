@@ -1,6 +1,6 @@
 local caps = require('st.capabilities')
 local log = require('log')
-local json = require('dkjson')
+local json = require('st.json')
 
 -- Local imports
 local utils = require('utils')
