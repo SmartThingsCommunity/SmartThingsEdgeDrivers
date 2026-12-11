@@ -4251,6 +4251,11 @@ matterManufacturer:
     vendorId: 0x139C
     productId: 0x0387
     deviceProfileName: matter-bridge
+  - id: "5020/1040"
+    deviceLabel: Zemismart Matter Thread LED Strip Controller
+    vendorId: 0x139C
+    productId: 0x0410
+    deviceProfileName: light-color-level
 #Zimi
   - id: "5410/3"
     deviceLabel: Zimi Matter Connect
