@@ -55,6 +55,13 @@ SwitchFields.DEVICE_TYPE_ID = {
   WINDOW_COVERING = 0x0202
 }
 
+-- Device types that describe an OnOff endpoint as a switch rather than a plug or light. These are preferred over
+-- other (e.g. plug-in unit) device types that may be listed on the same endpoint for backwards compatibility.
+SwitchFields.MOUNTED_CONTROL_DEVICE_TYPES = {
+  SwitchFields.DEVICE_TYPE_ID.MOUNTED_ON_OFF_CONTROL,
+  SwitchFields.DEVICE_TYPE_ID.MOUNTED_DIMMABLE_LOAD_CONTROL,
+}
+
 SwitchFields.device_type_profile_map = {
   [SwitchFields.DEVICE_TYPE_ID.LIGHT.ON_OFF] = "light-binary",
   [SwitchFields.DEVICE_TYPE_ID.LIGHT.DIMMABLE] = "light-level",
