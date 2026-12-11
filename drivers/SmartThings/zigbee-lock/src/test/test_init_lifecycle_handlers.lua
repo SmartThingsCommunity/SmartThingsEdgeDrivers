@@ -33,6 +33,12 @@ local mock_device_battery = test.mock_device.build_test_zigbee_device({
   profile = t_utils.get_profile_definition("lock-battery.yml"),
 })
 
+-- Same profile but provisioning_state = "TYPED" (freshly fingerprinted)
+local mock_device_battery_typed = test.mock_device.build_test_zigbee_device({
+  profile              = t_utils.get_profile_definition("lock-battery.yml"),
+  _provisioning_state  = "TYPED",
+})
+
 zigbee_test_utils.prepare_zigbee_env_info()
 
 -- Helper: make a test_init function that suppresses startup messages and
@@ -49,6 +55,14 @@ end
 local function expect_sync_device_state(device)
   test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.SendPINOverTheAir:write(device, true) })
   test.socket.zigbee:__expect_send({ device.id, DoorLock.server.commands.GetPINCode(device, 0) })
+end
+
+-- Helper: expect the supportedLockCommands that the main driver's init emits when it is not set yet
+local function expect_supported_lock_commands(device)
+  test.socket.capability:__expect_send(
+    device:generate_test_message("main",
+      capabilities.lock.supportedLockCommands({ "lock", "unlock" }, { visibility = { displayed = false } }))
+  )
 end
 
 -- Helper: expect the messages produced by the legacy reload_all_codes path after
@@ -206,6 +220,40 @@ test.register_coroutine_test(
   { test_init = make_test_init(mock_device_battery) }
 )
 
+test.register_coroutine_test(
+  "added: TYPED device without lockCodes persists SLGA_MIGRATED without emitting the migrated event",
+  function()
+    test.socket.device_lifecycle:__queue_receive({ mock_device_battery_typed.id, "added" })
+
+    -- No migrated capability event expected, as the profile has no lockCodes.
+    -- The device is migrated, so the main driver's refresh fires, which reads
+    -- NumberOfPINUsersSupported as the device has no lockCredentials.
+    test.socket.zigbee:__expect_send({
+      mock_device_battery_typed.id,
+      PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device_battery_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_battery_typed.id,
+      DoorLock.attributes.LockState:read(mock_device_battery_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_battery_typed.id,
+      Alarms.attributes.AlarmCount:read(mock_device_battery_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_battery_typed.id,
+      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_battery_typed),
+    })
+    test.wait_for_events()
+
+    assert(
+      mock_device_battery_typed:get_field(constants.DRIVER_STATE.SLGA_MIGRATED) == true,
+      "SLGA_MIGRATED must be true after added fires for a TYPED device"
+    )
+  end,
+  { test_init = make_test_init(mock_device_battery_typed) }
+)
+
 -- ============================================================================
 -- doConfigure (do_configure)
 -- ============================================================================
@@ -243,6 +291,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_supported_lock_commands(mock_device_base)
     test.wait_for_events()
 
     test.mock_time.advance_time(15)
@@ -423,6 +472,7 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
     )
+    expect_supported_lock_commands(mock_device_base)
     test.wait_for_events()
     -- the sync is delayed so the number of supported users can be read first
     test.mock_time.advance_time(15)
@@ -445,6 +495,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_supported_lock_commands(mock_device_base)
     test.wait_for_events()
     mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
   end,
@@ -463,10 +514,10 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "init: SLGA_MIGRATED device without lockCodes sends NumberOfPINUsersSupported read to detect re-profiling",
+  "init: SLGA_MIGRATED device without lockCredentials sends NumberOfPINUsersSupported read to detect re-profiling",
   function()
     -- Pre-seed SLGA_MIGRATED=true so legacy-handlers is bypassed and the main driver's
-    -- init fires.  lock-battery has no lockCodes, so the elseif branch executes and
+    -- init fires.  lock-battery has no lockCredentials, so the elseif branch executes and
     -- reads NumberOfPINUsersSupported to detect whether the device should be re-profiled.
     mock_device_battery:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
 
@@ -475,6 +526,7 @@ test.register_coroutine_test(
       mock_device_battery.id,
       DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_battery),
     })
+    expect_supported_lock_commands(mock_device_battery)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_battery) }

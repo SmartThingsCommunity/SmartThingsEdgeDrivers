@@ -269,6 +269,9 @@ function CapabilityHandlers.refresh(driver, device, cmd)
   device:refresh()
   device:send(LockCluster.attributes.LockState:read(device))
   device:send(Alarm.attributes.AlarmCount:read(device))
+  if device:supports_capability(capabilities.doorState) then
+    device:send(LockCluster.attributes.DoorState:read(device))
+  end
 
   if device:supports_capability(capabilities.lockCredentials) then
     -- If we are missing the cached values for these attributes, read them so we can properly manage them locally
