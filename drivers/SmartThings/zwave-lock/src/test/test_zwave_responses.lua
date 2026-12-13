@@ -119,7 +119,14 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "user_code_report: sync completes when the last slot is reached",
   function()
-    -- get_max_entries defaults to 20 when the attribute is missing
+    -- the lock reports 20 user slots
+    test.socket.zwave:__queue_receive({ mock_device.id, UserCode:UsersNumberReport({ supported_users = 20 }) })
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
+      capabilities.lockUsers.totalUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
+      capabilities.lockCredentials.pinUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+
     mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
     mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 20, {})

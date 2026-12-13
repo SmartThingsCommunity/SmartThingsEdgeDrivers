@@ -553,20 +553,20 @@ test.register_coroutine_test(
 -- ===========================================================================
 
 test.register_coroutine_test(
-  "get_max_entries: returns the default of 20 when the attribute is not set",
+  "get_max_entries: returns nil when the attribute is not set",
   function()
     local result = table_utils.get_max_entries(mock_device, "users")
-    assert(result == 20,
-      "Expected default max of 20, got: " .. tostring(result))
+    assert(result == nil,
+      "Expected nil, got: " .. tostring(result))
   end
 )
 
 test.register_coroutine_test(
-  "get_max_entries: returns the default of 20 for the credentials table when the attribute is not set",
+  "get_max_entries: returns nil for the credentials table when the attribute is not set",
   function()
     local result = table_utils.get_max_entries(mock_device, "credentials")
-    assert(result == 20,
-      "Expected default max of 20, got: " .. tostring(result))
+    assert(result == nil,
+      "Expected nil, got: " .. tostring(result))
   end
 )
 

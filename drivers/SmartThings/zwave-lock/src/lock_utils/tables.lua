@@ -12,7 +12,8 @@ local table_utils = {}
 --
 --   capability        SmartThings capability (used for device support checks and to get latest state)
 --   attribute         Capability attribute function (used to emit state)
---   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table
+--   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table.
+--                     It may be nil if the lock has not reported it, in which case the table has no local limit.
 --   match_key         Key used to identify entries in flat tables
 --   required_keys     Keys that must be non-nil when adding an entry
 --   persistent_field  device:set_field key used to back up the table across restarts
@@ -154,24 +155,15 @@ end
 function table_utils.get_max_entries(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return end
-  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME, 20) -- arbitrary, default to 20 if the attribute is missing
-end
-
--- The lock's own capacity for the named table: its max_entries attribute, else the lockCodes maxCodes it reported
--- before migration. nil when neither has been read.
-local function reported_max_entries(device, def)
   return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME)
-    or device:get_latest_state("main", capabilities.lockCodes.ID, capabilities.lockCodes.maxCodes.NAME)
 end
 
 -- Return true if the named table has reached its max_entries limit. A programming user, and the credential it owns,
--- is not one of the lock's user slots, so it does not count toward the limit. When the lock's capacity is unknown
--- (it did not answer UsersNumberGet and reported no maxCodes), the table is never full: the lock itself refuses a
--- code it has no room for, and an assumed limit would refuse codes a lock with room for hundreds would take.
+-- is not one of the lock's user slots, so it does not count toward the limit.
 function table_utils.is_full(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return true end
-  local max_entries = reported_max_entries(device, def)
+  local max_entries = table_utils.get_max_entries(device, table_name)
   if max_entries == nil then return false end
   local programming_users = {}
   for _, user in ipairs(table_utils.get_state(device, "users") or {}) do

@@ -143,9 +143,9 @@ function CapabilityHandlers.add_credential(driver, device, command)
     return
   end
 
-  local credentials_full = #(tables.get_state(device, "credentials") or {}) >= tables.get_max_entries(device, "credentials")
+  local credentials_full = tables.is_full(device, "credentials")
   -- if we are being asked to create a new user (index 0), this also needs a free user index.
-  local users_full = (user_index == 0) and #(tables.get_state(device, "users") or {}) >= tables.get_max_entries(device, "users")
+  local users_full = (user_index == 0) and tables.is_full(device, "users")
   if credentials_full or users_full then
     lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.RESOURCE_EXHAUSTED)
     return

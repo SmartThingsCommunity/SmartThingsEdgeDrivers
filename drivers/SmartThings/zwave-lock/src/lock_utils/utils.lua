@@ -97,7 +97,8 @@ function lock_utils.continue_code_sync(device, occupied, available)
     device:set_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES, (device:get_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES) or 0) + 1)
   end
 
-  if code_index >= tables.get_max_entries(device, "credentials") or
+  local max_entries = tables.get_max_entries(device, "credentials")
+  if (max_entries ~= nil and code_index >= max_entries) or
    (device:get_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES) or 0) > 5 then
     -- stop if we hit the max number of codes supported by the lock, or if we have received 5 consecutive unoccupied codes.
     device:set_field(consts.SYNC.CODE_INDEX, nil, { persist = true })

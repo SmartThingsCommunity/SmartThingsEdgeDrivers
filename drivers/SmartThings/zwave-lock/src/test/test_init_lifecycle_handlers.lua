@@ -5,8 +5,6 @@
 --   added (device_added), infoChanged (info_changed), init (LockLifecycle.init)
 --
 -- Removed: doConfigure tests — z-wave drivers have no doConfigure lifecycle event.
--- Removed: init SLGA_MIGRATED without lockCodes test — z-wave init sends no protocol
---          messages; there is no NumberOfPINUsersSupported read on init.
 
 local test       = require "integration_test"
 local t_utils    = require "integration_test.utils"
@@ -73,6 +71,16 @@ local function expect_default_pin_length(device)
   test.socket.capability:__expect_send(
     device:generate_test_message("main",
       capabilities.lockCredentials.maxPinCodeLen(10, { visibility = { displayed = false } })))
+end
+
+-- init injects a refresh: DoorLock:OperationGet, Battery:Get, and UserCode:UsersNumberGet while the lock's
+-- capacity is unknown.
+local function expect_refresh(device, reads_capacity)
+  test.socket.zwave:__expect_send(DoorLock:OperationGet({}):build_test_tx(device.id))
+  test.socket.zwave:__expect_send(Battery:Get({}):build_test_tx(device.id))
+  if reads_capacity then
+    test.socket.zwave:__expect_send(UserCode:UsersNumberGet({}):build_test_tx(device.id))
+  end
 end
 
 -- ============================================================================
@@ -155,6 +163,7 @@ test.register_coroutine_test(
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
     )
     expect_default_pin_length(mock_device_base)
+    expect_refresh(mock_device_base, true)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_base) }
@@ -174,9 +183,10 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_refresh(mock_device_base, true)
     test.wait_for_events()
 
-    -- the sync is delayed so the number of supported users can be read first
+    -- the refresh delays the sync so the number of supported users can be read first
     test.mock_time.advance_time(15)
     test.socket.zwave:__expect_send(UserCode:Get({ user_identifier = 1 }):build_test_tx(mock_device_base.id))
     test.wait_for_events()
@@ -202,6 +212,7 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_refresh(mock_device_base, true)
     test.wait_for_events()
 
     test.mock_time.advance_time(15)
@@ -232,6 +243,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_refresh(mock_device_base, true)
     test.wait_for_events()
     -- second init: values are now cached, so only the migrated events are re-emitted
     test.socket.device_lifecycle:__queue_receive({ mock_device_base.id, "init" })
@@ -239,6 +251,7 @@ test.register_coroutine_test(
       capabilities.lockCodes.migrated(true, { visibility = { displayed = false } })))
     test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_refresh(mock_device_base, true)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_base) }
@@ -254,17 +267,19 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device_schlage:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_schlage)
+    expect_refresh(mock_device_schlage, true)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_schlage) }
 )
 
 test.register_coroutine_test(
-  "init: lock-battery device (no lockCodes) does nothing regardless of SLGA_MIGRATED",
+  "init: lock-battery device (no lockCodes) only refreshes regardless of SLGA_MIGRATED",
   function()
     mock_device_battery:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
-    -- lock-battery has no lockCodes → if branch is false → no events, no z-wave sends
+    -- lock-battery has no lockCodes → no events; the refresh does not read the capacity
     test.socket.device_lifecycle:__queue_receive({ mock_device_battery.id, "init" })
+    expect_refresh(mock_device_battery, false)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_battery) }

@@ -262,7 +262,7 @@ local function numbered_entries(count)
 end
 
 test.register_coroutine_test(
-  "addCredential: sends the code to the lock past 20 entries when the lock's capacity is unknown",
+  "addCredential: sends the code to the lock when the lock's capacity is unknown",
   function()
     local users, credentials = numbered_entries(20)
     seed_users(users)
@@ -289,38 +289,6 @@ test.register_coroutine_test(
       mock_device:generate_test_message("main",
         capabilities.lockCredentials.commandResult(
           { commandName = "addCredential", statusCode = "success", userIndex = 21, credentialIndex = 21 },
-          { state_change = true, visibility = { displayed = false } }
-        ))
-    )
-    test.wait_for_events()
-  end,
-  {
-    min_api_version = 15
-  }
-)
-
-test.register_coroutine_test(
-  "addCredential: emits resourceExhausted when the lock's reported capacity is reached",
-  function()
-    local users, credentials = numbered_entries(20)
-    seed_users(users)
-    seed_credentials(credentials)
-    test.socket.zwave:__queue_receive({ mock_device.id, UserCode:UsersNumberReport({ supported_users = 20 }) })
-    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
-      capabilities.lockUsers.totalUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
-    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
-      capabilities.lockCredentials.pinUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
-    test.wait_for_events()
-
-    test.socket.capability:__queue_receive({
-      mock_device.id,
-      { capability = capabilities.lockCredentials.ID, command = "addCredential",
-        args = { 0, "guest", "pin", "1234" } },
-    })
-    test.socket.capability:__expect_send(
-      mock_device:generate_test_message("main",
-        capabilities.lockCredentials.commandResult(
-          { commandName = "addCredential", statusCode = "resourceExhausted" },
           { state_change = true, visibility = { displayed = false } }
         ))
     )

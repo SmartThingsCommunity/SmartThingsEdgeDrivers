@@ -41,15 +41,16 @@ function LockLifecycle.init(driver, device)
     -- ensure lockCodes capability state is reflected correctly for already migrated devices
     device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     device:emit_event(capabilities.lockCredentials.supportedCredentials({ consts.CRED_TYPE_PIN }, { visibility = { displayed = false } }))
-  elseif not lock_pins_supported_by_profile then
-    -- generically fingerprinted profiles do not have any codes/users/credentials capabilities.
-    -- We should check its PIN users if it should be re-profiled.
-    device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
   end
 
-  -- retry sync on each driver init until it has been run to completion, in case of some kind of interruption (network, power, etc.)
-  -- ensure our user/credential state is accurate to the current device state
-  device.thread:call_with_delay(15, function() lock_utils.sync_device_state(device) end)
+  -- generically fingerprinted profiles are checked for PIN support (and re-profiled) by the refresh.
+  -- read any missing lock capacity and retry sync on each driver init until it has been run to completion,
+  -- in case of some kind of interruption (network, power, etc.)
+  driver:inject_capability_command(device, {
+    capability = capabilities.refresh.ID,
+    command = capabilities.refresh.commands.refresh.NAME,
+    args = {}
+  })
 end
 
 function LockLifecycle.do_configure(driver, device)

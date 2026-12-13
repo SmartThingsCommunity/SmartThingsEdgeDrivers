@@ -62,9 +62,12 @@ function LockLifecycle.init(driver, device)
     device:emit_event(capabilities.tamperAlert.tamper.clear())
   end
 
-  -- ensure our user/credential state is accurate to the current device state.
-  -- the delay allows the number of supported users to be read first.
-  device.thread:call_with_delay(15, function() lock_utils.sync_device_state(device) end)
+  -- read any missing lock capacity and ensure our user/credential state is accurate to the current device state.
+  driver:inject_capability_command(device, {
+    capability = capabilities.refresh.ID,
+    command = capabilities.refresh.commands.refresh.NAME,
+    args = {}
+  })
 end
 
 function LockLifecycle.driver_switched(driver, device)
