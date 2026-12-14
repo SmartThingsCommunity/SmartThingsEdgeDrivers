@@ -379,6 +379,12 @@ function AttributeHandlers.parts_list_handler(driver, device, ib, response)
       for _, element in pairs(ib.data.elements or {}) do
         table.insert(associated_endpoints_ids, element.value)
       end
+      -- Matter Core 11.8.4: a TREE endpoint "provides or consumes power to/from itself and its child endpoints".
+      -- With an empty PartsList, the measured load is the sensor endpoint itself when it also hosts OnOff
+      -- (e.g. Mounted On/Off Control and Electrical Sensor on one endpoint).
+      if #associated_endpoints_ids == 0 and switch_utils.find_cluster_on_ep(tree_ep_info, clusters.OnOff.ID) then
+        table.insert(associated_endpoints_ids, tree_ep_info.endpoint_id)
+      end
       -- set the required profile elements ("-power", etc.) to one of these EP IDs for later profiling.
       -- set an assigned child key in the case this will emit events on an EDGE_CHILD device
       switch_utils.set_fields_for_electrical_sensor_endpoint(device, tree_ep_info, associated_endpoints_ids)
