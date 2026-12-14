@@ -54,6 +54,44 @@ function common_utils.check_field_name_updates(device)
   end
 end
 
+-- Device types for which the main component of the device is controlled on the endpoint of that
+-- device type. Listed in priority order: an oven composes a cook top, so the oven must come first.
+local MAIN_COMPONENT_DEVICE_TYPE_IDS = {
+  0x007B, -- Oven
+  0x0078, -- Cook Top
+  0x0075, -- Dishwasher
+  0x0073, -- Laundry Washer
+  0x007C, -- Laundry Dryer
+  0x0079, -- Microwave Oven
+  0x007A, -- Extractor Hood
+  0x0071, -- Temperature Controlled Cabinet, which has the mode cluster of a refrigerator
+  0x0070, -- Refrigerator
+}
+
+--- Find the endpoint that the main component of the device maps to. The endpoint id of an appliance is
+--- not necessarily 1 (e.g. when the device is bridged), so use the endpoint of the appliance's device type.
+--- If no known device type is found, use the lowest non-root endpoint, and as a last resort, the
+--- default endpoint.
+---
+--- @param device any a Matter device object
+--- @return number endpoint_id
+function common_utils.get_default_endpoint(device)
+  for _, device_type_id in ipairs(MAIN_COMPONENT_DEVICE_TYPE_IDS) do
+    local eps = common_utils.get_endpoints_for_dt(device, device_type_id)
+    if #eps > 0 then
+      return eps[1]
+    end
+  end
+  local eps = device:get_endpoints(nil)
+  table.sort(eps)
+  for _, ep in ipairs(eps) do
+    if ep ~= 0 then -- 0 is the Matter RootNode endpoint
+      return ep
+    end
+  end
+  return device.MATTER_DEFAULT_ENDPOINT
+end
+
 function common_utils.get_endpoints_for_dt(device, device_type)
   local endpoints = {}
   for _, ep in ipairs(device.endpoints) do

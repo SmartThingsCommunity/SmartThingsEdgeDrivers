@@ -8,8 +8,8 @@ local t_utils = require "integration_test.utils"
 local capabilities = require "st.capabilities"
 local clusters = require "st.matter.clusters"
 
-local refrigerator_ep = 1
-local freezer_ep = 2
+local refrigerator_ep = 60 -- deliberately not the default endpoint (1), as on bridged devices
+local freezer_ep = 61
 
 local mock_device = test.mock_device.build_test_matter_device({
   profile = t_utils.get_profile_definition("refrigerator-freezer-tn.yml"),
@@ -146,6 +146,48 @@ test.register_message_test(
       }
     }
   },
+  {
+     min_api_version = 15
+  }
+)
+
+test.register_coroutine_test(
+  "Supported modes persisted by an older driver version (numeric endpoint keys) are migrated and used",
+  function()
+    -- the older version keyed the persisted modes by numeric endpoint id
+    mock_device:set_field("__supported_refrigerator_tcc_modes_map", { { "Old Normal", "Old Energy Save" }, { "Old Normal" } }, { persist = true })
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RefrigeratorAndTemperatureControlledCabinetMode.attributes.CurrentMode:build_test_report_data(mock_device, 1, 1)
+    })
+    -- endpoint 1 is not mapped to a component of this device, so the event is for the main component
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main", capabilities.mode.mode("Old Energy Save")))
+    test.wait_for_events()
+    local migrated = mock_device:get_field("__supported_refrigerator_tcc_modes_map_by_endpoint")
+    assert(migrated and migrated["1"] and migrated["1"][2] == "Old Energy Save" and migrated["2"] and migrated["2"][1] == "Old Normal",
+      "the persisted supported modes must be migrated to string keys")
+    assert(mock_device:get_field("__supported_refrigerator_tcc_modes_map") == nil, "the old field must be removed")
+  end,
+  {
+     min_api_version = 15
+  }
+)
+
+test.register_coroutine_test(
+  "Supported modes persisted by an older driver version (numeric endpoint keys) must not break handling of a new report",
+  function()
+    mock_device:set_field("__supported_refrigerator_tcc_modes_map", { { "Old Normal" }, { "Old Normal" } }, { persist = true })
+    test.socket.matter:__queue_receive({
+      mock_device.id,
+      clusters.RefrigeratorAndTemperatureControlledCabinetMode.attributes.SupportedModes:build_test_report_data(mock_device, refrigerator_ep,
+        {
+          clusters.RefrigeratorAndTemperatureControlledCabinetMode.types.ModeOptionStruct({ ["label"] = "Normal", ["mode"] = 0, ["mode_tags"] = {} })
+        }
+      )
+    })
+    test.socket.capability:__expect_send(mock_device:generate_test_message("refrigerator", capabilities.mode.supportedModes({"Normal"}, {visibility = {displayed = false}})))
+    test.socket.capability:__expect_send(mock_device:generate_test_message("refrigerator", capabilities.mode.supportedArguments({"Normal"}, {visibility = {displayed = false}})))
+  end,
   {
      min_api_version = 15
   }

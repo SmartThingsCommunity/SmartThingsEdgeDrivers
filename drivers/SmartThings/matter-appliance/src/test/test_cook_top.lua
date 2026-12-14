@@ -7,7 +7,7 @@ local t_utils = require "integration_test.utils"
 local capabilities = require "st.capabilities"
 local clusters = require "st.matter.clusters"
 
-local COOK_TOP_ENDPOINT = 1
+local COOK_TOP_ENDPOINT = 60 -- deliberately not the default endpoint (1), as on bridged devices
 local COOK_SURFACE_ONE_ENDPOINT = 2
 local COOK_SURFACE_TWO_ENDPOINT = 3
 

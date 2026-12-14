@@ -121,7 +121,7 @@ local function component_to_endpoint(device, component)
   if map[component] then
     return map[component]
   end
-  return device.MATTER_DEFAULT_ENDPOINT
+  return common_utils.get_default_endpoint(device)
 end
 
 -- Lifecycle Handlers --

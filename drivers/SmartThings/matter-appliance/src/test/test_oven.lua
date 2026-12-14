@@ -9,7 +9,7 @@ local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local version = require "version"
 
-local OVEN_ENDPOINT = 1
+local OVEN_ENDPOINT = 60 -- deliberately not the default endpoint (1), as on bridged devices
 local OVEN_TCC_ONE_ENDPOINT = 2
 local OVEN_TCC_TWO_ENDPOINT = 3
 local COOK_TOP_ENDPOINT = 4

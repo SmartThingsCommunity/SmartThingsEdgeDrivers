@@ -16,7 +16,28 @@ if version.api < 10 then
   clusters.TemperatureControl = require "TemperatureControl"
 end
 
-local SUPPORTED_REFRIGERATOR_TCC_MODES_MAP = "__supported_refrigerator_tcc_modes_map"
+-- New key: the older "__supported_refrigerator_tcc_modes_map" field was keyed by numeric endpoint id, and a
+-- table cannot mix those with the string keys used now when persisted.
+local SUPPORTED_REFRIGERATOR_TCC_MODES_MAP = "__supported_refrigerator_tcc_modes_map_by_endpoint"
+local OLD_SUPPORTED_REFRIGERATOR_TCC_MODES_MAP = "__supported_refrigerator_tcc_modes_map"
+
+-- Get the supported modes by endpoint id (as a string). Modes stored under the older field, which was keyed by
+-- numeric endpoint id, are moved to the new field the first time they are read.
+local function get_supported_modes_map(device)
+  local map = device:get_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP)
+  local old_map = device:get_field(OLD_SUPPORTED_REFRIGERATOR_TCC_MODES_MAP)
+  if old_map ~= nil then
+    map = map or {}
+    for endpoint_id, modes in pairs(old_map) do
+      if map[tostring(endpoint_id)] == nil then
+        map[tostring(endpoint_id)] = modes
+      end
+    end
+    device:set_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP, map, {persist = true})
+    device:set_field(OLD_SUPPORTED_REFRIGERATOR_TCC_MODES_MAP, nil, {persist = true})
+  end
+  return map or {}
+end
 
 -- Lifecycle Handlers --
 local function device_added(driver, device)
@@ -77,7 +98,7 @@ local function setpoint_limit_handler(limit_field)
 end
 
 local function refrigerator_tcc_supported_modes_attr_handler(driver, device, ib, response)
-  local supportedRefrigeratorTccModesMap = device:get_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP) or {}
+  local supportedRefrigeratorTccModesMap = get_supported_modes_map(device)
   local supportedRefrigeratorTccModes = {}
   for _, mode in ipairs(ib.data.elements) do
     if version.api < 10 then
@@ -85,7 +106,8 @@ local function refrigerator_tcc_supported_modes_attr_handler(driver, device, ib,
     end
     table.insert(supportedRefrigeratorTccModes, mode.elements.label.value)
   end
-  supportedRefrigeratorTccModesMap[ib.endpoint_id] = supportedRefrigeratorTccModes
+  -- keys are strings, as numeric keys that are not sequential from 1 cannot be persisted
+  supportedRefrigeratorTccModesMap[tostring(ib.endpoint_id)] = supportedRefrigeratorTccModes
   device:set_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP, supportedRefrigeratorTccModesMap, {persist = true})
   local event = capabilities.mode.supportedModes(supportedRefrigeratorTccModes, {visibility = {displayed = false}})
   device:emit_event_for_endpoint(ib.endpoint_id, event)
@@ -94,8 +116,8 @@ local function refrigerator_tcc_supported_modes_attr_handler(driver, device, ib,
 end
 
 local function refrigerator_tcc_mode_attr_handler(driver, device, ib, response)
-  local supportedRefrigeratorTccModesMap = device:get_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP)
-  local supportedRefrigeratorTccModes = supportedRefrigeratorTccModesMap[ib.endpoint_id] or {}
+  local supportedRefrigeratorTccModesMap = get_supported_modes_map(device)
+  local supportedRefrigeratorTccModes = supportedRefrigeratorTccModesMap[tostring(ib.endpoint_id)] or {}
   local currentMode = ib.data.value
   for i, mode in ipairs(supportedRefrigeratorTccModes) do
     if i - 1 == currentMode then
@@ -116,8 +138,8 @@ end
 -- Capability Handlers --
 local function handle_refrigerator_tcc_mode(driver, device, cmd)
   local ep = device:component_to_endpoint(cmd.component)
-  local supportedRefrigeratorTccModesMap = device:get_field(SUPPORTED_REFRIGERATOR_TCC_MODES_MAP)
-  local supportedRefrigeratorTccModes = supportedRefrigeratorTccModesMap[ep] or {}
+  local supportedRefrigeratorTccModesMap = get_supported_modes_map(device)
+  local supportedRefrigeratorTccModes = supportedRefrigeratorTccModesMap[tostring(ep)] or {}
   for i, mode in ipairs(supportedRefrigeratorTccModes) do
     if cmd.args.mode == mode then
       device:send(clusters.RefrigeratorAndTemperatureControlledCabinetMode.commands.ChangeToMode(device, ep, i - 1))

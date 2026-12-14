@@ -7,6 +7,10 @@ local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
 
+-- deliberately not the default endpoint (1), as on bridged devices
+local HOOD_ENDPOINT = 60
+local LIGHT_ENDPOINT = 61
+
 local mock_device = test.mock_device.build_test_matter_device({
   profile = t_utils.get_profile_definition("extractor-hood-hepa-ac-wind.yml"),
   manufacturer_info = {
@@ -24,7 +28,7 @@ local mock_device = test.mock_device.build_test_matter_device({
       }
     },
     {
-      endpoint_id = 1,
+      endpoint_id = HOOD_ENDPOINT,
       clusters = {
         {cluster_id = clusters.HepaFilterMonitoring.ID, cluster_type = "SERVER"},
         {cluster_id = clusters.ActivatedCarbonFilterMonitoring.ID, cluster_type = "SERVER"},
@@ -54,7 +58,7 @@ local mock_device_onoff = test.mock_device.build_test_matter_device({
       }
     },
     {
-      endpoint_id = 1,
+      endpoint_id = HOOD_ENDPOINT,
       clusters = {
         {cluster_id = clusters.FanControl.ID, cluster_type = "SERVER", feature_map = clusters.FanControl.types.FanControlFeature.WIND},
       },
@@ -63,7 +67,7 @@ local mock_device_onoff = test.mock_device.build_test_matter_device({
       }
     },
     {
-      endpoint_id = 2,
+      endpoint_id = LIGHT_ENDPOINT,
       clusters = {
         {cluster_id = clusters.OnOff.ID, cluster_type = "SERVER", cluster_revision = 1, feature_map = 0},
       },
@@ -150,7 +154,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.server.attributes.PercentCurrent:build_test_report_data(mock_device, 1, 10)
+        clusters.FanControl.server.attributes.PercentCurrent:build_test_report_data(mock_device, HOOD_ENDPOINT, 10)
       }
     },
     {
@@ -171,7 +175,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.PercentSetting:write(mock_device, 1, 50)
+        clusters.FanControl.attributes.PercentSetting:write(mock_device, HOOD_ENDPOINT, 50)
       }
     }
   },
@@ -188,7 +192,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, 1, clusters.FanControl.types.FanModeEnum.OFF)
+        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.OFF)
       }
     },
     {
@@ -201,7 +205,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, 1, clusters.FanControl.types.FanModeEnum.LOW)
+        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.LOW)
       }
     },
     {
@@ -214,7 +218,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, 1, clusters.FanControl.types.FanModeEnum.MEDIUM)
+        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.MEDIUM)
       }
     },
     {
@@ -227,7 +231,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, 1, clusters.FanControl.types.FanModeEnum.HIGH)
+        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.HIGH)
       }
     },
     {
@@ -240,7 +244,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, 1, clusters.FanControl.types.FanModeEnum.AUTO)
+        clusters.FanControl.attributes.FanMode:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.AUTO)
       }
     },
     {
@@ -270,7 +274,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:write(mock_device, 1, clusters.FanControl.types.FanModeEnum.OFF)
+        clusters.FanControl.attributes.FanMode:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.OFF)
       }
     },
     {
@@ -286,7 +290,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:write(mock_device, 1, clusters.FanControl.types.FanModeEnum.LOW)
+        clusters.FanControl.attributes.FanMode:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.LOW)
       }
     },
     {
@@ -302,7 +306,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:write(mock_device, 1, clusters.FanControl.types.FanModeEnum.MEDIUM)
+        clusters.FanControl.attributes.FanMode:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.MEDIUM)
       }
     },
     {
@@ -318,7 +322,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:write(mock_device, 1, clusters.FanControl.types.FanModeEnum.HIGH)
+        clusters.FanControl.attributes.FanMode:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.HIGH)
       }
     },
     {
@@ -334,7 +338,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanMode:write(mock_device, 1, clusters.FanControl.types.FanModeEnum.AUTO)
+        clusters.FanControl.attributes.FanMode:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.FanModeEnum.AUTO)
       }
     }
   },
@@ -350,7 +354,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_MED_HIGH)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_MED_HIGH)
       }
     },
     {
@@ -368,7 +372,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_HIGH)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_HIGH)
       }
     },
     {
@@ -385,7 +389,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_MED_HIGH_AUTO)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_MED_HIGH_AUTO)
       }
     },
     {
@@ -404,7 +408,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_HIGH_AUTO)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_LOW_HIGH_AUTO)
       }
     },
     {
@@ -422,7 +426,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_HIGH_AUTO)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_HIGH_AUTO)
       }
     },
     {
@@ -439,7 +443,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, 1, clusters.FanControl.attributes.FanModeSequence.OFF_HIGH)
+        clusters.FanControl.attributes.FanModeSequence:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.attributes.FanModeSequence.OFF_HIGH)
       }
     },
     {
@@ -464,7 +468,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.WindSupport:build_test_report_data(mock_device, 1, 0x02) -- NoWind and NaturalWind
+        clusters.FanControl.attributes.WindSupport:build_test_report_data(mock_device, HOOD_ENDPOINT, 0x02) -- NoWind and NaturalWind
       }
     },
     {
@@ -480,7 +484,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.WindSetting:build_test_report_data(mock_device, 1, clusters.FanControl.types.WindSettingMask.NATURAL_WIND)
+        clusters.FanControl.attributes.WindSetting:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.WindSettingMask.NATURAL_WIND)
       }
     },
     {
@@ -510,7 +514,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.WindSetting:write(mock_device, 1, clusters.FanControl.types.WindSettingMask.SLEEP_WIND)
+        clusters.FanControl.attributes.WindSetting:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.WindSettingMask.SLEEP_WIND)
       }
     },
     {
@@ -526,7 +530,7 @@ test.register_message_test(
       direction = "send",
       message = {
         mock_device.id,
-        clusters.FanControl.attributes.WindSetting:write(mock_device, 1, clusters.FanControl.types.WindSettingMask.NATURAL_WIND)
+        clusters.FanControl.attributes.WindSetting:write(mock_device, HOOD_ENDPOINT, clusters.FanControl.types.WindSettingMask.NATURAL_WIND)
       }
     }
   },
@@ -543,7 +547,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.HepaFilterMonitoring.attributes.Condition:build_test_report_data(mock_device, 1, 3)
+        clusters.HepaFilterMonitoring.attributes.Condition:build_test_report_data(mock_device, HOOD_ENDPOINT, 3)
       }
     },
     {
@@ -556,7 +560,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.HepaFilterMonitoring.attributes.ChangeIndication.OK)
+        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.HepaFilterMonitoring.attributes.ChangeIndication.OK)
       }
     },
     {
@@ -569,7 +573,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.HepaFilterMonitoring.attributes.ChangeIndication.WARNING)
+        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.HepaFilterMonitoring.attributes.ChangeIndication.WARNING)
       }
     },
     {
@@ -582,7 +586,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.HepaFilterMonitoring.attributes.ChangeIndication.CRITICAL)
+        clusters.HepaFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.HepaFilterMonitoring.attributes.ChangeIndication.CRITICAL)
       }
     },
     {
@@ -604,7 +608,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.ActivatedCarbonFilterMonitoring.attributes.Condition:build_test_report_data(mock_device, 1, 5)
+        clusters.ActivatedCarbonFilterMonitoring.attributes.Condition:build_test_report_data(mock_device, HOOD_ENDPOINT, 5)
       }
     },
     {
@@ -617,7 +621,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.OK)
+        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.OK)
       }
     },
     {
@@ -630,7 +634,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.WARNING)
+        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.WARNING)
       }
     },
     {
@@ -643,7 +647,7 @@ test.register_message_test(
       direction = "receive",
       message = {
         mock_device.id,
-        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, 1, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.CRITICAL)
+        clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication:build_test_report_data(mock_device, HOOD_ENDPOINT, clusters.ActivatedCarbonFilterMonitoring.attributes.ChangeIndication.CRITICAL)
       }
     },
     {
@@ -679,7 +683,7 @@ test.register_coroutine_test(
     })
     test.socket.matter:__expect_send({
       mock_device_onoff.id,
-      clusters.OnOff.server.commands.On(mock_device_onoff, 2)
+      clusters.OnOff.server.commands.On(mock_device_onoff, LIGHT_ENDPOINT)
     })
     test.socket.capability:__queue_receive({
       mock_device_onoff.id,
@@ -687,7 +691,7 @@ test.register_coroutine_test(
     })
     test.socket.matter:__expect_send({
       mock_device_onoff.id,
-      clusters.OnOff.server.commands.Off(mock_device_onoff, 2)
+      clusters.OnOff.server.commands.Off(mock_device_onoff, LIGHT_ENDPOINT)
     })
   end,
   {
@@ -701,14 +705,14 @@ test.register_coroutine_test(
   function()
     test.socket.matter:__queue_receive({
       mock_device_onoff.id,
-      clusters.OnOff.attributes.OnOff:build_test_report_data(mock_device_onoff, 2, true)
+      clusters.OnOff.attributes.OnOff:build_test_report_data(mock_device_onoff, LIGHT_ENDPOINT, true)
     })
     test.socket.capability:__expect_send(
       mock_device_onoff:generate_test_message("light", capabilities.switch.switch.on())
     )
     test.socket.matter:__queue_receive({
       mock_device_onoff.id,
-      clusters.OnOff.attributes.OnOff:build_test_report_data(mock_device_onoff, 2, false)
+      clusters.OnOff.attributes.OnOff:build_test_report_data(mock_device_onoff, LIGHT_ENDPOINT, false)
     })
     test.socket.capability:__expect_send(
       mock_device_onoff:generate_test_message("light", capabilities.switch.switch.off())

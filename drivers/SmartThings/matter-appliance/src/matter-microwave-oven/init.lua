@@ -31,7 +31,7 @@ local MICROWAVE_OVEN_SUPPORTED_MODES_KEY = "__microwave_oven_supported_modes__"
 local function device_init(driver, device)
   common_utils.check_field_name_updates(device)
   device:subscribe()
-  device:send(clusters.MicrowaveOvenControl.attributes.MaxCookTime:read(device, device.MATTER_DEFAULT_ENDPOINT))
+  device:send(clusters.MicrowaveOvenControl.attributes.MaxCookTime:read(device, device:component_to_endpoint("main")))
 end
 
 
@@ -81,9 +81,9 @@ local function operational_state_attr_handler(driver, device, ib, response)
     device:emit_event_for_endpoint(ib.endpoint_id, capabilities.operationalState.operationalState.paused())
   end
   local event = capabilities.mode.supportedModes(supported_mode, {visibility = {displayed = false}})
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
   event = capabilities.mode.supportedArguments(supported_mode, {visibility = {displayed = false}})
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
 end
 
 local function operational_error_attr_handler(driver, device, ib, response)
@@ -102,9 +102,9 @@ local function operational_error_attr_handler(driver, device, ib, response)
   end
   if operationalError ~= clusters.OperationalState.types.ErrorStateEnum.NO_ERROR then
     local event = capabilities.mode.supportedModes({}, {visibility = {displayed = false}})
-    device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+    device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
     event = capabilities.mode.supportedArguments({}, {visibility = {displayed = false}})
-    device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+    device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
   end
 end
 
@@ -118,9 +118,9 @@ local function microwave_oven_supported_modes_handler(driver, device, ib, respon
     table.insert(microwaveOvenModeSupportedModes, mode.elements.label.value)
   end
   local event = capabilities.mode.supportedModes(microwaveOvenModeSupportedModes, {visibility = {displayed = false}})
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
   event = capabilities.mode.supportedArguments(microwaveOvenModeSupportedModes, {visibility = {displayed = false}})
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
   device:set_field(MICROWAVE_OVEN_SUPPORTED_MODES_KEY, microwaveOvenModeSupportedModes)
 end
 
@@ -133,7 +133,7 @@ local function microwave_oven_current_mode_handler(driver, device, ib, response)
 
   if microwaveOvenModeSupportedModes[currentMode + 1] then
     local mode = microwaveOvenModeSupportedModes[currentMode + 1]
-    device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, capabilities.mode.mode(mode))
+    device:emit_event_for_endpoint(device:component_to_endpoint("main"), capabilities.mode.mode(mode))
     return
   end
   log.warn(string.format("Microwave oven mode %s not found in supported microwave oven modes", currentMode))
@@ -141,7 +141,7 @@ end
 
 local function microwave_oven_cook_time_handler(driver, device, ib, response)
   local cookingTime = (ib.data.value == 0) and DEFAULT_COOKING_TIME or ib.data.value
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, capabilities.cookTime.cookTime(cookingTime))
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), capabilities.cookTime.cookTime(cookingTime))
 end
 
 local function microwave_oven_max_cook_time_handler(driver, device, ib, response)
@@ -150,7 +150,7 @@ local function microwave_oven_max_cook_time_handler(driver, device, ib, response
     maximum = ib.data.value
   }
   local event = capabilities.cookTime.cookTimeRange(cook_time_range, {visibility = {displayed = false}})
-  device:emit_event_for_endpoint(device.MATTER_DEFAULT_ENDPOINT, event)
+  device:emit_event_for_endpoint(device:component_to_endpoint("main"), event)
 end
 
 ---------------------
@@ -192,7 +192,7 @@ local function handle_microwave_oven_mode(driver, device, cmd)
   for i, mode in ipairs(microwaveOvenModeSupportedModes) do
     if cmd.args.mode == mode then
       local cookingTime, _ = get_last_set_cooking_parameters(device)
-      device:send(clusters.MicrowaveOvenControl.commands.SetCookingParameters(device, device.MATTER_DEFAULT_ENDPOINT,
+      device:send(clusters.MicrowaveOvenControl.commands.SetCookingParameters(device, device:component_to_endpoint("main"),
         i - 1,
         cookingTime))
       return
@@ -204,7 +204,7 @@ end
 local function handle_set_cooking_time(driver, device, cmd)
   local cookingTime = cmd.args.time
   local _, mode_id = get_last_set_cooking_parameters(device)
-  device:send(clusters.MicrowaveOvenControl.commands.SetCookingParameters(device, device.MATTER_DEFAULT_ENDPOINT, mode_id,
+  device:send(clusters.MicrowaveOvenControl.commands.SetCookingParameters(device, device:component_to_endpoint("main"), mode_id,
     cookingTime))
 end
 
