@@ -1110,7 +1110,7 @@ zigbeeManufacturer:
     manufacturer: Third Reality, Inc
     model: 3RSP02028BZ
     deviceProfileName: switch-power-energy
-  - id: Third Reality/3RSP02064Z
+  - id: Third Reality/3RSP02064Z # not WWST-certified
     deviceLabel: ThirdReality Plug
     manufacturer: Third Reality, Inc
     model: 3RSP02064Z
