@@ -7,16 +7,24 @@ UpdateMetadataRequest.__index = UpdateMetadataRequest
 function UpdateMetadataRequest.init()
   local update_metadata_request = setmetatable({}, UpdateMetadataRequest)
   update_metadata_request.profile = nil
-  update_metadata_request.enabled_components = {}
+  update_metadata_request.enabled_components = {} -- ordered list of { component_id, capability_ids }
   return update_metadata_request
 end
 
 function UpdateMetadataRequest:add_capabilities_to_component(component_id, capability_ids)
-  if not self.enabled_components[component_id] then
-    self.enabled_components[component_id] = {}
+  local component
+  for _, existing in ipairs(self.enabled_components) do
+    if existing[1] == component_id then
+      component = existing
+      break
+    end
+  end
+  if not component then
+    component = { component_id, {} }
+    table.insert(self.enabled_components, component)
   end
   for _, capability_id in ipairs(capability_ids) do
-    table.insert(self.enabled_components[component_id], capability_id)
+    table.insert(component[2], capability_id)
   end
   return self
 end
@@ -26,18 +34,10 @@ function UpdateMetadataRequest:add_profile(profile)
   return self
 end
 
-function UpdateMetadataRequest:formatted_enabled_components()
-  local formatted_enabled_components = {}
-  for component_id, capability_ids in pairs(self.enabled_components) do
-    table.insert(formatted_enabled_components, { component_id, capability_ids })
-  end
-  return formatted_enabled_components
-end
-
 function UpdateMetadataRequest:format_request()
   local formatted_request = {
     profile = self.profile,
-    optional_component_capabilities = self:formatted_enabled_components()
+    optional_component_capabilities = self.enabled_components
   }
   return formatted_request
 end

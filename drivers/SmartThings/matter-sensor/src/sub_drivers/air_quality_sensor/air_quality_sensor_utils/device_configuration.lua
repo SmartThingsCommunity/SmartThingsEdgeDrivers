@@ -52,7 +52,8 @@ function DeviceConfiguration.match_profile(device)
   updated_metadata:add_capabilities_to_component("main", measurement_caps)
   updated_metadata:add_capabilities_to_component("main", level_caps)
 
-  device:try_update_metadata(updated_metadata:add_profile("aqs-modular" .. preference_tags):format_request())
+  local metadata_request = updated_metadata:add_profile("aqs-modular" .. preference_tags):format_request()
+  device:try_update_metadata(metadata_request)
 
   -- earlier modular profile gating (min api v14, rpc 8) ensures we are running >= 0.57 FW.
   -- This gating specifies a workaround required only for 0.57 FW, which is not needed for 0.58 and higher.
@@ -60,7 +61,7 @@ function DeviceConfiguration.match_profile(device)
     local MAIN_COMPONENT_IDX = 1
     local CAPABILITIES_LIST_IDX = 2
     -- add mandatory capabilities for subscription
-    local total_supported_capabilities = updated_metadata:formatted_enabled_components()
+    local total_supported_capabilities = metadata_request.optional_component_capabilities
     table.insert(total_supported_capabilities[MAIN_COMPONENT_IDX][CAPABILITIES_LIST_IDX], capabilities.airQualityHealthConcern.ID)
     table.insert(total_supported_capabilities[MAIN_COMPONENT_IDX][CAPABILITIES_LIST_IDX], capabilities.refresh.ID)
     table.insert(total_supported_capabilities[MAIN_COMPONENT_IDX][CAPABILITIES_LIST_IDX], capabilities.firmwareUpdate.ID)
