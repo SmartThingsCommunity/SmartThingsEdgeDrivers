@@ -13,6 +13,19 @@ jobs:
       pr_number: ${{ steps.pr_number.outputs.pr_number }}
       head_ref: ${{ steps.head_ref.outputs.head_ref }}
     steps:
+      - name: Mark driver upload status pending
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.payload.workflow_run.head_sha,
+              state: 'pending',
+              context: 'Driver package upload',
+              description: 'Uploading changed drivers to the SmartThings platform',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
       - name: Download artifacts
         uses: dawidd6/action-download-artifact@v6
         with:
@@ -99,12 +112,51 @@ jobs:
         id: driver
         run: |
           echo "response=$(curl --location --request POST 'https://api.smartthings.com/drivers/package/' --header 'Authorization: Bearer ${{ secrets.TOKEN }}' --header 'Content-Type: application/zip' --data-binary @${{ matrix.driver }}.zip)" >> $GITHUB_OUTPUT
-      - name: Driver upload failed
-        if: ${{ !contains(steps.driver.outputs.response, 'driverId') }}
-        uses: actions/github-script@v3
+      - name: Report upload result on the PR
+        if: ${{ always() }}
+        uses: actions/github-script@v7
+        env:
+          DRIVER: ${{ matrix.driver }}
+          RESPONSE: ${{ steps.driver.outputs.response }}
+          PR_NUMBER: ${{ needs.download-artifacts.outputs.pr_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           script: |
-              core.setFailed('The driver failed to upload: ${{ steps.driver.outputs.response }}')
+            const { DRIVER, RESPONSE, PR_NUMBER, RUN_URL } = process.env;
+            const ok = RESPONSE.includes('"driverId"');
+            const marker = `<!-- driver-upload-result:${DRIVER} -->`;
+            const issue = { owner: context.repo.owner, repo: context.repo.repo, issue_number: Number(PR_NUMBER) };
+
+            const comments = await github.paginate(github.rest.issues.listComments, issue);
+            const existing = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.includes(marker));
+
+            let body;
+            if (!ok) {
+              let detail = RESPONSE || '(no response; the upload step did not run or returned nothing)';
+              try { detail = JSON.stringify(JSON.parse(RESPONSE), null, 2); } catch (e) {}
+              body = [
+                marker,
+                `:x: **\`${DRIVER}\` failed to upload to the SmartThings platform.**`,
+                '',
+                'The driver packaged, but the platform rejected it. This is the same validation that runs at deploy, so it must be fixed before merging.',
+                '',
+                '```json', detail, '```',
+                '',
+                `[Workflow run](${RUN_URL})`,
+              ].join('\n');
+            } else if (existing) {
+              body = `${marker}\n:white_check_mark: \`${DRIVER}\` now uploads successfully. ([Workflow run](${RUN_URL}))`;
+            }
+
+            if (body) {
+              if (existing) {
+                await github.rest.issues.updateComment({ owner: issue.owner, repo: issue.repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ ...issue, body });
+              }
+            }
+
+            if (!ok) core.setFailed(`The driver failed to upload: ${RESPONSE}`);
       - name: Assign the driver
         uses: fjogeleit/http-request-action@master
         with:
@@ -194,3 +246,30 @@ jobs:
             ${{ needs.get-invite.outputs.invite-url }}
           edit-mode: replace
           issue-number: ${{ needs.download-artifacts.outputs.pr_number }}
+
+  report-upload-status:
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs:
+      - download-artifacts
+      - get-channel
+      - assign-artifact
+    steps:
+      - name: Set driver upload commit status
+        uses: actions/github-script@v7
+        env:
+          UPLOAD_RESULT: ${{ needs.assign-artifact.result }}
+        with:
+          script: |
+            const ok = process.env.UPLOAD_RESULT === 'success';
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.payload.workflow_run.head_sha,
+              state: ok ? 'success' : 'failure',
+              context: 'Driver package upload',
+              description: ok
+                ? 'All changed drivers uploaded to the SmartThings platform'
+                : 'One or more drivers failed to upload; see the PR comment or run log',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
