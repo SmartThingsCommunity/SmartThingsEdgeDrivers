@@ -175,6 +175,7 @@ test.register_coroutine_test(
       { COOL_SP, 1, 600, 10 },
       { SystemMode, 1, 600, 1 },
       { Thermostat.attributes.ThermostatRunningState, 1, 600, 1 },
+      { Thermostat.attributes.HVACSystemTypeConfiguration, 1, 600, 1 },
       { FanMode, 1, 600, 1 },
       { RelativeHumidity.attributes.MeasuredValue, 60, 600, 100 },
     }

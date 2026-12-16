@@ -332,6 +332,7 @@ local REPORTING = {
   { Thermostat.attributes.OccupiedCoolingSetpoint, 1, 600, 10 },
   { Thermostat.attributes.SystemMode, 1, 600, 1 },
   { Thermostat.attributes.ThermostatRunningState, 1, 600, 1 },
+  { Thermostat.attributes.HVACSystemTypeConfiguration, 1, 600, 1 },
   { FanControl.attributes.FanMode, 1, 600, 1 },
   { RelativeHumidity.attributes.MeasuredValue, 60, 600, 100 }, -- 1 %RH
 }
