@@ -1,7 +1,6 @@
 name: projector-screen-VWSDSTUST120H
 components:
-  - label: " "
-    id: main
+  - id: main
     capabilities:
       - id: windowShade
         version: 1
@@ -13,8 +12,7 @@ components:
         version: 1
     categories:
       - name: Projector
-  - label: " "
-    id: hardwareFault
+  - id: hardwareFault
     capabilities:
       - id: hardwareFault
         version: 1

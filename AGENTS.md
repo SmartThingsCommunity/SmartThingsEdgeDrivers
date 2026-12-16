@@ -116,6 +116,7 @@ Load the `understanding-lua-libraries` skill for detailed information on the lua
 - Modify files in `lua_libs/` (these come from upstream releases)
 - Skip tests for driver changes
 - Use Lua features beyond 5.3 (the hub runtime is Lua 5.3)
+- Use empty or whitespace-only component labels in profiles (e.g. `label: ""` or `label: " "`). The platform rejects the driver upload with `Component label cannot be blank`. Give the component a real label or omit `label` entirely
 
 ## Available Skills
 
