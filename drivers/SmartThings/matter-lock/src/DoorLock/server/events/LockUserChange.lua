@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local cluster_base = require "st.matter.cluster_base"
 local TLVParser = require "st.matter.TLV.TLVParser"
@@ -60,16 +63,15 @@ LockUserChange.field_defs = {
     data_type = require "st.matter.data_types.Uint16",
   },
 }
-
 function LockUserChange:augment_type(base_type_obj)
   local elems = {}
-  for _, v in ipairs(base_type_obj.elements) do
+  for _, v in ipairs(base_type_obj.elements or {}) do
     for _, field_def in ipairs(self.field_defs) do
       if field_def.field_id == v.field_id and not
         ((field_def.is_nullable or field_def.is_optional) and v.value == nil) then
         elems[field_def.name] = data_types.validate_or_build_type(v, field_def.data_type, field_def.field_name)
         if field_def.element_type ~= nil then
-          for i, e in ipairs(elems[field_def.name].elements) do
+          for i, e in ipairs(elems[field_def.name].elements or {}) do
             elems[field_def.name].elements[i] = data_types.validate_or_build_type(e, field_def.element_type)
           end
         end

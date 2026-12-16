@@ -39,7 +39,7 @@ local function notification_report_handler(self, device, cmd)
     device:emit_event(event)
   else
     zwave_handlers.door_operation_event_handler(self, device, cmd)
-    zwave_handlers.code_event_handler(self, device, cmd)
+    zwave_handlers.user_code_event_handler(self, device, cmd)
 
     TamperDefaults.zwave_handlers[cc.NOTIFICATION][Notification.REPORT](self, device, cmd)
     device.thread:call_with_delay(

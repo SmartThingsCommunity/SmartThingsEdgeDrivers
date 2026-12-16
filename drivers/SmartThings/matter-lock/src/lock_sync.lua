@@ -13,7 +13,7 @@ local lock_utils   = require "lock_utils"
 local utils        = require "st.utils"
 local version      = require "version"
 
-if version.api < 10 then
+if version.api < 11 then
   clusters.DoorLock = require "DoorLock"
 end
 

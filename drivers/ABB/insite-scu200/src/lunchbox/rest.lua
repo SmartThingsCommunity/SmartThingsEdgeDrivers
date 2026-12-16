@@ -10,7 +10,7 @@ local utils = require "utils"
 local lb_utils = require "lunchbox.util"
 local Request = require "luncheon.request"
 local Response = require "luncheon.response"  --[[@as ChunkedResponse]]
-local json = require('dkjson')
+local json = require('st.json')
 
 local api_version = require("version").api
 

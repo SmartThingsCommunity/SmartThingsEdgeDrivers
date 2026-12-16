@@ -6,6 +6,10 @@ local test = require "integration_test"
 local t_utils = require "integration_test.utils"
 local capabilities = require "st.capabilities"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 local uint32 = require "st.matter.data_types.Uint32"
 
 local mock_device_record = {

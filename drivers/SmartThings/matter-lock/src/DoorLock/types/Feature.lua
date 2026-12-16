@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -55,7 +58,6 @@ end
 Feature.unset_pin_credential = function(self)
   self.value = self.value & (~self.PIN_CREDENTIAL & self.BASE_MASK)
 end
-
 Feature.is_rfid_credential_set = function(self)
   return (self.value & self.RFID_CREDENTIAL) ~= 0
 end
@@ -71,7 +73,6 @@ end
 Feature.unset_rfid_credential = function(self)
   self.value = self.value & (~self.RFID_CREDENTIAL & self.BASE_MASK)
 end
-
 Feature.is_finger_credentials_set = function(self)
   return (self.value & self.FINGER_CREDENTIALS) ~= 0
 end
@@ -87,7 +88,6 @@ end
 Feature.unset_finger_credentials = function(self)
   self.value = self.value & (~self.FINGER_CREDENTIALS & self.BASE_MASK)
 end
-
 Feature.is_logging_set = function(self)
   return (self.value & self.LOGGING) ~= 0
 end
@@ -103,7 +103,6 @@ end
 Feature.unset_logging = function(self)
   self.value = self.value & (~self.LOGGING & self.BASE_MASK)
 end
-
 Feature.is_week_day_access_schedules_set = function(self)
   return (self.value & self.WEEK_DAY_ACCESS_SCHEDULES) ~= 0
 end
@@ -119,7 +118,6 @@ end
 Feature.unset_week_day_access_schedules = function(self)
   self.value = self.value & (~self.WEEK_DAY_ACCESS_SCHEDULES & self.BASE_MASK)
 end
-
 Feature.is_door_position_sensor_set = function(self)
   return (self.value & self.DOOR_POSITION_SENSOR) ~= 0
 end
@@ -135,7 +133,6 @@ end
 Feature.unset_door_position_sensor = function(self)
   self.value = self.value & (~self.DOOR_POSITION_SENSOR & self.BASE_MASK)
 end
-
 Feature.is_face_credentials_set = function(self)
   return (self.value & self.FACE_CREDENTIALS) ~= 0
 end
@@ -151,7 +148,6 @@ end
 Feature.unset_face_credentials = function(self)
   self.value = self.value & (~self.FACE_CREDENTIALS & self.BASE_MASK)
 end
-
 Feature.is_credentials_over_the_air_access_set = function(self)
   return (self.value & self.CREDENTIALS_OVER_THE_AIR_ACCESS) ~= 0
 end
@@ -167,7 +163,6 @@ end
 Feature.unset_credentials_over_the_air_access = function(self)
   self.value = self.value & (~self.CREDENTIALS_OVER_THE_AIR_ACCESS & self.BASE_MASK)
 end
-
 Feature.is_user_set = function(self)
   return (self.value & self.USER) ~= 0
 end
@@ -183,7 +178,6 @@ end
 Feature.unset_user = function(self)
   self.value = self.value & (~self.USER & self.BASE_MASK)
 end
-
 Feature.is_notification_set = function(self)
   return (self.value & self.NOTIFICATION) ~= 0
 end
@@ -199,7 +193,6 @@ end
 Feature.unset_notification = function(self)
   self.value = self.value & (~self.NOTIFICATION & self.BASE_MASK)
 end
-
 Feature.is_year_day_access_schedules_set = function(self)
   return (self.value & self.YEAR_DAY_ACCESS_SCHEDULES) ~= 0
 end
@@ -215,7 +208,6 @@ end
 Feature.unset_year_day_access_schedules = function(self)
   self.value = self.value & (~self.YEAR_DAY_ACCESS_SCHEDULES & self.BASE_MASK)
 end
-
 Feature.is_holiday_schedules_set = function(self)
   return (self.value & self.HOLIDAY_SCHEDULES) ~= 0
 end
@@ -231,7 +223,6 @@ end
 Feature.unset_holiday_schedules = function(self)
   self.value = self.value & (~self.HOLIDAY_SCHEDULES & self.BASE_MASK)
 end
-
 Feature.is_unbolt_set = function(self)
   return (self.value & self.UNBOLT) ~= 0
 end
@@ -247,7 +238,6 @@ end
 Feature.unset_unbolt = function(self)
   self.value = self.value & (~self.UNBOLT & self.BASE_MASK)
 end
-
 Feature.is_aliro_provisioning_set = function(self)
   return (self.value & self.ALIRO_PROVISIONING) ~= 0
 end
@@ -263,7 +253,6 @@ end
 Feature.unset_aliro_provisioning = function(self)
   self.value = self.value & (~self.ALIRO_PROVISIONING & self.BASE_MASK)
 end
-
 Feature.is_alirobleuwb_set = function(self)
   return (self.value & self.ALIROBLEUWB) ~= 0
 end
@@ -352,7 +341,7 @@ Feature.mask_methods = {
   unset_alirobleuwb = Feature.unset_alirobleuwb,
 }
 
-Feature.augment_type = function(cls, val)
+Feature.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 

@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -11,7 +14,7 @@ new_mt.__index.pretty_print = function(self)
     [self.NO_REMOTE_LOCK_UNLOCK] = "NO_REMOTE_LOCK_UNLOCK",
     [self.PASSAGE] = "PASSAGE",
   }
-  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or string.format("%d", self.value))
+  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or self.value)
 end
 new_mt.__tostring = new_mt.__index.pretty_print
 
@@ -27,7 +30,7 @@ OperatingModeEnum.PRIVACY  = 0x02
 OperatingModeEnum.NO_REMOTE_LOCK_UNLOCK  = 0x03
 OperatingModeEnum.PASSAGE  = 0x04
 
-OperatingModeEnum.augment_type = function(cls, val)
+OperatingModeEnum.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 

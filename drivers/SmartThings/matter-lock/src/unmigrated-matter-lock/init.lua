@@ -49,19 +49,19 @@ local function set_cota_credential(device, credential_index)
   end
 
   device:set_field(lock_utils.COTA_CRED_INDEX, credential_index, {persist = true})
-  local credential = {credential_type = DoorLock.types.DlCredentialType.PIN, credential_index = credential_index}
+  local credential = {credential_type = DoorLock.types.CredentialTypeEnum.PIN, credential_index = credential_index}
   -- Set the credential to a code
   device:set_field(lock_utils.SET_CREDENTIAL, credential_index)
   device.log.info(string.format("Attempting to set COTA credential at index %s", credential_index))
   device:send(DoorLock.server.commands.SetCredential(
     device,
     #eps > 0 and eps[1] or 1,
-    DoorLock.types.DlDataOperationType.ADD,
+    DoorLock.types.DataOperationTypeEnum.ADD,
     credential,
     device:get_field(lock_utils.COTA_CRED),
     nil, -- nil user_index creates a new user
-    DoorLock.types.DlUserStatus.OCCUPIED_ENABLED,
-    DoorLock.types.DlUserType.REMOTE_ONLY_USER
+    DoorLock.types.UserStatusEnum.OCCUPIED_ENABLED,
+    DoorLock.types.UserTypeEnum.REMOTE_ONLY_USER
   ))
 end
 
@@ -341,18 +341,18 @@ local function get_credential_status_response_handler(driver, device, ib, respon
       DoorLock.server.commands.GetCredentialStatus(
         device,
         ib.info_block.endpoint_id,
-        {credential_type = DoorLock.types.DlCredentialType.PIN, credential_index = device:get_field(lock_utils.CHECKING_CREDENTIAL)}
+        {credential_type = DoorLock.types.CredentialTypeEnum.PIN, credential_index = device:get_field(lock_utils.CHECKING_CREDENTIAL)}
       )
     )
   end
 end
 
 local function alarm_event_handler(driver, device, ib, response)
-  local DlAlarmCode = DoorLock.types.DlAlarmCode
+  local AlarmCodeEnum = DoorLock.types.AlarmCodeEnum
   local alarm_code = ib.data.elements.alarm_code
-  if alarm_code.value == DlAlarmCode.FRONT_ESCEUTCHEON_REMOVED or alarm_code.value
-    == DlAlarmCode.WRONG_CODE_ENTRY_LIMIT or alarm_code.value == DlAlarmCode.FORCED_USER
-    or alarm_code.value == DlAlarmCode.DOOR_FORCED_OPEN then
+  if alarm_code.value == AlarmCodeEnum.FRONT_ESCEUTCHEON_REMOVED or alarm_code.value
+    == AlarmCodeEnum.WRONG_CODE_ENTRY_LIMIT or alarm_code.value == AlarmCodeEnum.FORCED_USER
+    or alarm_code.value == AlarmCodeEnum.DOOR_FORCED_OPEN then
     device:emit_event(capabilities.tamperAlert.tamper.detected())
   end
 end
@@ -376,10 +376,10 @@ local function lock_user_change_event_handler(driver, device, ib, response)
   local data_index = elements.data_index and elements.data_index.value
   local cota_cred_index = device:get_field(lock_utils.COTA_CRED_INDEX)
 
-  if data_type_changed == DoorLock.types.DlLockDataType.PIN then -- pin added or removed
+  if data_type_changed == DoorLock.types.LockDataTypeEnum.PIN then -- pin added or removed
     local code_slot = data_index and tostring(data_index) or nil
-    if (operation_type == DoorLock.types.DlDataOperationType.ADD or operation_type
-      == DoorLock.types.DlDataOperationType.MODIFY) and code_slot ~= nil then
+    if (operation_type == DoorLock.types.DataOperationTypeEnum.ADD or operation_type
+      == DoorLock.types.DataOperationTypeEnum.MODIFY) and code_slot ~= nil then
       local change_type = lock_utils.get_change_type(device, code_slot)
       event.value = change_type
       local code_name = (data_index == cota_cred_index and lock_utils.COTA_CODE_NAME) or lock_utils.get_code_name(device, code_slot)
@@ -390,7 +390,7 @@ local function lock_user_change_event_handler(driver, device, ib, response)
         lock_codes[code_slot] = code_name
         lock_utils.lock_codes_event(device, lock_codes)
       end
-    elseif operation_type == DoorLock.types.DlDataOperationType.CLEAR and code_slot ~= nil then
+    elseif operation_type == DoorLock.types.DataOperationTypeEnum.CLEAR and code_slot ~= nil then
       lock_utils.lock_codes_event(device, lock_utils.code_deleted(device, tostring(code_slot)))
       --make sure cota credential is created if the user deletes it or a space is made for it
       if data_index == cota_cred_index or device:get_field(lock_utils.NONFUNCTIONAL) then
@@ -401,8 +401,8 @@ local function lock_user_change_event_handler(driver, device, ib, response)
         "Received unhandled LockUserChangeEvent because it didn't affect a PIN credential"
       )
     end
-  elseif data_type_changed == DoorLock.types.DlLockDataType.USER_INDEX and operation_type
-    == DoorLock.types.DlDataOperationType.CLEAR then
+  elseif data_type_changed == DoorLock.types.LockDataTypeEnum.USER_INDEX and operation_type
+    == DoorLock.types.DataOperationTypeEnum.CLEAR then
     if user_index == 0xFFFE then
       device.log.warn("All users were cleared by another fabric") -- we never do this
       for cs, _ in pairs(lock_utils.get_lock_codes(device)) do
@@ -462,7 +462,7 @@ local function handle_delete_code(driver, device, command)
   device:send(DoorLock.server.commands.ClearCredential(
     device,
     endpoint,
-    {credential_type = DoorLock.types.DlCredentialType.PIN, credential_index = command.args.codeSlot}
+    {credential_type = DoorLock.types.CredentialTypeEnum.PIN, credential_index = command.args.codeSlot}
   ))
 end
 
@@ -480,7 +480,7 @@ local function handle_reload_all_codes(driver, device, command)
     device:send(
       clusters.DoorLock.server.commands.GetCredentialStatus(
         device, device:component_to_endpoint(command.component),
-        {credential_type = DoorLock.types.DlCredentialType.PIN, credential_index = device:get_field(lock_utils.CHECKING_CREDENTIAL)}
+        {credential_type = DoorLock.types.CredentialTypeEnum.PIN, credential_index = device:get_field(lock_utils.CHECKING_CREDENTIAL)}
       )
     )
   end)
@@ -490,7 +490,7 @@ local function handle_request_code(driver, device, command)
   local endpoint_id = device:component_to_endpoint(command.component)
   device:set_field(lock_utils.CHECKING_CREDENTIAL, command.args.codeSlot)
   local credential = {
-    credential_type = DoorLock.types.DlCredentialType.PIN,
+    credential_type = DoorLock.types.CredentialTypeEnum.PIN,
     credential_index = command.args.codeSlot,
   }
   device:send(clusters.DoorLock.server.commands.GetCredentialStatus(device, endpoint_id, credential))
@@ -508,16 +508,16 @@ local function handle_set_code(driver, device, command)
     )
   else
     local credential = {
-      credential_type = DoorLock.types.DlCredentialType.PIN,
+      credential_type = DoorLock.types.CredentialTypeEnum.PIN,
       credential_index = command.args.codeSlot,
     }
     device:set_field(lock_utils.SET_CREDENTIAL, command.args.codeSlot)
     device:send(
       DoorLock.server.commands.SetCredential(
-        device, endpoint, DoorLock.types.DlDataOperationType.ADD, -- operation_type
+        device, endpoint, DoorLock.types.DataOperationTypeEnum.ADD, -- operation_type
         credential, command.args.codePIN, -- credential_data
         nil, -- nil user_index creates a new user
-        DoorLock.types.DlUserStatus.OCCUPIED_ENABLED, DoorLock.types.DlUserType.UNRESTRICTED_USER
+        DoorLock.types.UserStatusEnum.OCCUPIED_ENABLED, DoorLock.types.UserTypeEnum.UNRESTRICTED_USER
       )
     )
     if (command.args.codeName ~= nil) then
@@ -632,7 +632,7 @@ local function device_init(driver, device)
   -- because there is a delay built into the COTA process and we do not want to start two COTA generations at the same time
   -- in the event this was triggered on add.
   if not device:get_field(lock_utils.COTA_READ_INITIALIZED) or not device:get_field(lock_utils.COTA_CRED) then
-    local eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.DoorLockFeature.CREDENTIALSOTA | DoorLock.types.DoorLockFeature.PIN_CREDENTIALS})
+    local eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.Feature.CREDENTIALS_OVER_THE_AIR_ACCESS | DoorLock.types.Feature.PIN_CREDENTIAL})
     if #eps == 0 then
       device.log.debug("Device will not require PIN for remote operation")
       device:set_field(lock_utils.COTA_CRED, false, {persist = true})
@@ -647,7 +647,7 @@ local function device_added(driver, device)
   --Note: May want to write OperatingMode to NORMAL, to attempt to ensure remote operation works
   --Note: May want to write RequirePINForRemoteOperation, to avoid cota cases if possible.
   device:emit_event(capabilities.tamperAlert.tamper.clear())
-  local eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.DoorLockFeature.PIN_CREDENTIALS})
+  local eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.Feature.PIN_CREDENTIAL})
   if #eps == 0 then
     if device:supports_capability_by_id(capabilities.tamperAlert.ID) then
       device.log.debug("Device does not support lockCodes. Switching profile.")
@@ -674,7 +674,7 @@ local function device_added(driver, device)
     })
 
     --Device may require pin for remote operation if it supports COTA and PIN features.
-    eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.DoorLockFeature.CREDENTIALSOTA | DoorLock.types.DoorLockFeature.PIN_CREDENTIALS})
+    eps = device:get_endpoints(DoorLock.ID, {feature_bitmap = DoorLock.types.Feature.CREDENTIALS_OVER_THE_AIR_ACCESS | DoorLock.types.Feature.PIN_CREDENTIAL})
     if #eps == 0 then
       device.log.debug("Device will not require PIN for remote operation")
       device:set_field(lock_utils.COTA_CRED, false, {persist = true})

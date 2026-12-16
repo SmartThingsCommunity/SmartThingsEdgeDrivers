@@ -5,6 +5,10 @@ local test = require "integration_test"
 local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 local DoorLock = clusters.DoorLock
 local lock_utils = require "lock_utils"
 local lock_sync = require "lock_sync"

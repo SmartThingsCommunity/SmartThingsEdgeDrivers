@@ -221,4 +221,34 @@ test.register_coroutine_test(
   end
 )
 
+test.register_coroutine_test(
+  "Samsung: out-of-band NEW_USER_CODE_ADDED notification reaches user_code_event_handler",
+  function()
+    added()
+    test.socket.zwave:__queue_receive({ mock_device.id,
+      Notification:Report({
+        notification_type = Notification.notification_type.ACCESS_CONTROL,
+        event = Notification.event.access_control.NEW_USER_CODE_ADDED,
+        event_parameter = string.char(1),
+      })
+    })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials(
+          { { userIndex = 1, credentialIndex = 1, credentialType = "pin", credentialName = "Guest 1" } },
+          { visibility = { displayed = false } }
+        ))
+    )
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockUsers.users(
+          { { userIndex = 1, userName = "Guest 1", userType = "guest" } },
+          { visibility = { displayed = false } }
+        ))
+    )
+  end,
+  {
+    min_api_version = 17
+  })
+
 test.run_registered_tests()

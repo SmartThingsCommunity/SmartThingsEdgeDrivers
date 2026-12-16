@@ -3,9 +3,12 @@
 
 
 local test = require "integration_test"
+-- Encode JSON as the hub does, as the lockCodes events are encoded with st.json. (Older lua_libs
+-- don't have this option and always encode with dkjson.)
+if test.set_hub_json_encoding then test.set_hub_json_encoding(true) end
 local capabilities = require "st.capabilities"
 local zw = require "st.zwave"
-local json = require "dkjson"
+local json = require "st.json"
 --- @type st.zwave.constants
 local constants = require "st.zwave.constants"
 --- @type st.zwave.CommandClass.DoorLock

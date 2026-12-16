@@ -40,6 +40,10 @@ local test = require "integration_test"
 local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 local cluster_base = require "st.matter.cluster_base"
 local DoorLock = clusters.DoorLock
 local OctetString1 = require "st.matter.data_types.OctetString1"
@@ -453,7 +457,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -656,7 +660,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -687,7 +691,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -731,7 +735,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -801,7 +805,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -1124,7 +1128,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -1320,7 +1324,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -1351,7 +1355,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -1393,7 +1397,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -1460,7 +1464,7 @@ test.register_coroutine_test(
           lock_utils.hex_string_to_octet_string(endpoint_key), -- credential_data
           nil, -- user_index
           nil, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )

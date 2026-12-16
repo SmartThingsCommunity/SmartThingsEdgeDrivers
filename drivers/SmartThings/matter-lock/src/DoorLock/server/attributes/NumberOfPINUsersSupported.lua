@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local cluster_base = require "st.matter.cluster_base"
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
@@ -34,11 +37,6 @@ function NumberOfPINUsersSupported:subscribe(device, endpoint_id)
   )
 end
 
-function NumberOfPINUsersSupported:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
 function NumberOfPINUsersSupported:build_test_report_data(
   device,
   endpoint_id,
@@ -61,6 +59,11 @@ function NumberOfPINUsersSupported:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
 
   return data
+end
+
+function NumberOfPINUsersSupported:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
 end
 
 setmetatable(NumberOfPINUsersSupported, {__call = NumberOfPINUsersSupported.new_value, __index = NumberOfPINUsersSupported.base_type})

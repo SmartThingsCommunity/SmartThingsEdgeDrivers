@@ -1,3 +1,6 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local UintABC = require "st.matter.data_types.base_defs.UintABC"
 
@@ -10,7 +13,7 @@ new_mt.__index.pretty_print = function(self)
     [self.UNLOCKED] = "UNLOCKED",
     [self.UNLATCHED] = "UNLATCHED",
   }
-  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or string.format("%d", self.value))
+  return string.format("%s: %s", self.field_name or self.NAME, name_lookup[self.value] or self.value)
 end
 new_mt.__tostring = new_mt.__index.pretty_print
 
@@ -24,7 +27,7 @@ DlLockState.LOCKED  = 0x01
 DlLockState.UNLOCKED  = 0x02
 DlLockState.UNLATCHED  = 0x03
 
-DlLockState.augment_type = function(cls, val)
+DlLockState.augment_type = function(_cls, val)
   setmetatable(val, new_mt)
 end
 

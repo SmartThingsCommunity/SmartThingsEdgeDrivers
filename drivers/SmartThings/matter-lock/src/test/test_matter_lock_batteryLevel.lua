@@ -6,6 +6,11 @@ local test = require "integration_test"
 local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
+local BatChargeLevelEnum = version.api < 10 and clusters.PowerSource.types.BatChargeLevel or clusters.PowerSource.types.BatChargeLevelEnum
 
 local mock_device_record = {
   profile = t_utils.get_profile_definition("lock-nocodes-notamper-batteryLevel.yml"),
@@ -54,7 +59,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.PowerSource.attributes.BatChargeLevel:build_test_report_data(
-          mock_device, 10, clusters.PowerSource.types.BatChargeLevelEnum.CRITICAL
+          mock_device, 10, BatChargeLevelEnum.CRITICAL
         ),
       },
     },
@@ -69,7 +74,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.PowerSource.attributes.BatChargeLevel:build_test_report_data(
-          mock_device, 10, clusters.PowerSource.types.BatChargeLevelEnum.WARNING
+          mock_device, 10, BatChargeLevelEnum.WARNING
         ),
       },
     },
@@ -84,7 +89,7 @@ test.register_message_test(
       message = {
         mock_device.id,
         clusters.PowerSource.attributes.BatChargeLevel:build_test_report_data(
-          mock_device, 10, clusters.PowerSource.types.BatChargeLevelEnum.OK
+          mock_device, 10, BatChargeLevelEnum.OK
         ),
       },
     },

@@ -1,7 +1,7 @@
 local cosock = require "cosock"
 local socket = require "cosock.socket"
 local ssl = require "cosock.ssl"
-local json = require "dkjson"
+local json = require "st.json"
 
 local log = require "log"
 local util = require "lunchbox.util"

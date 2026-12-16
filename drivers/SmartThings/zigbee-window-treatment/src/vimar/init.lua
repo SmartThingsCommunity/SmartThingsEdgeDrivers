@@ -100,13 +100,6 @@ local function window_shade_close_handler(driver, device, command)
   window_shade_set_level_handler(driver, device, command)
 end
 
--- COMMAND HANDLER for PresetPosition
-local function window_shade_preset_handler(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  command.args.shadeLevel = level
-  window_shade_set_level_handler(driver, device, command)
-end
-
 -- INIT HANDLER with status checker
 local device_init = function(self, device)
   -- Reset Status
@@ -139,9 +132,6 @@ local vimar_handler = {
       [capabilities.windowShade.commands.open.NAME] = window_shade_open_handler,
       [capabilities.windowShade.commands.close.NAME] = window_shade_close_handler,
       [capabilities.windowShade.commands.pause.NAME] = window_shade_pause_handler,
-    },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_handler
     },
   },
   zigbee_handlers = {

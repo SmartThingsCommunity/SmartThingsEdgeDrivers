@@ -1,7 +1,17 @@
+-- Copyright 2026 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
 local data_types = require "st.matter.data_types"
 local TLVParser = require "st.matter.TLV.TLVParser"
 
 local SetCredential = {}
+
+local function coerce_legacy_credential_data(value)
+  if type(value) == "table" and value.ID == data_types.OctetString1.ID then
+    return data_types.OctetString2(value.value)
+  end
+  return value
+end
 
 SetCredential.NAME = "SetCredential"
 SetCredential.ID = 0x0022
@@ -57,6 +67,9 @@ function SetCredential:init(device, endpoint_id, operation_type, credential, cre
     error(self.NAME .. " received too many arguments")
   end
   for i,v in ipairs(self.field_defs) do
+    if v.name == "credential_data" then
+      args[i] = coerce_legacy_credential_data(args[i])
+    end
     if v.is_optional and args[i] == nil then
       out[v.name] = nil
     elseif v.is_nullable and args[i] == nil then
@@ -84,14 +97,9 @@ function SetCredential:init(device, endpoint_id, operation_type, credential, cre
   )
 end
 
-function SetCredential:set_parent_cluster(cluster)
-  self._cluster = cluster
-  return self
-end
-
 function SetCredential:augment_type(base_type_obj)
   local elems = {}
-  for _, v in ipairs(base_type_obj.elements) do
+  for _, v in ipairs(base_type_obj.elements or {}) do
     for _, field_def in ipairs(self.field_defs) do
       if field_def.field_id == v.field_id and
          field_def.is_nullable and
@@ -99,9 +107,12 @@ function SetCredential:augment_type(base_type_obj)
         elems[field_def.name] = data_types.validate_or_build_type(v, data_types.Null, field_def.field_name)
       elseif field_def.field_id == v.field_id and not
         (field_def.is_optional and v.value == nil) then
+        if field_def.name == "credential_data" then
+          v = coerce_legacy_credential_data(v)
+        end
         elems[field_def.name] = data_types.validate_or_build_type(v, field_def.data_type, field_def.field_name)
         if field_def.element_type ~= nil then
-          for i, e in ipairs(elems[field_def.name].elements) do
+          for i, e in ipairs(elems[field_def.name].elements or {}) do
             elems[field_def.name].elements[i] = data_types.validate_or_build_type(e, field_def.element_type)
           end
         end
@@ -115,6 +126,11 @@ function SetCredential:deserialize(tlv_buf)
   local data = TLVParser.decode_tlv(tlv_buf)
   self:augment_type(data)
   return data
+end
+
+function SetCredential:set_parent_cluster(cluster)
+  self._cluster = cluster
+  return self
 end
 
 setmetatable(SetCredential, {__call = SetCredential.init})

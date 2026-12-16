@@ -7,6 +7,10 @@ local capabilities = require "st.capabilities"
 local t_utils = require "integration_test.utils"
 local json = require "st.json"
 local clusters = require "st.matter.clusters"
+local version = require "version"
+if version.api < 11 then
+  clusters.DoorLock = require "DoorLock"
+end
 local DoorLock = clusters.DoorLock
 local im = require "st.matter.interaction_model"
 local types = DoorLock.types
@@ -64,7 +68,7 @@ local expect_reload_all_codes_messages = function(dev)
   )
   test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
   test.mock_time.advance_time(5)
-  local credential = types.DlCredential({credential_type = types.DlCredentialType.PIN, credential_index = 1})
+  local credential = types.CredentialStruct({credential_type = types.CredentialTypeEnum.PIN, credential_index = 1})
   test.socket.capability:__expect_send(
     dev:generate_test_message(
       "main", capabilities.lockCodes.scanCodes("Scanning")
@@ -102,9 +106,9 @@ local expect_reload_all_codes_messages = function(dev)
       )
     )
   )
-  local credential1 = types.DlCredential(
+  local credential1 = types.CredentialStruct(
                       {
-    credential_type = DoorLock.types.DlCredentialType.PIN,
+    credential_type = DoorLock.types.CredentialTypeEnum.PIN,
     credential_index = next_credential_index,
   })
   test.socket.matter:__expect_send(
@@ -167,9 +171,9 @@ local function init_code_slot(slot_number, name, device)
     }
   )
 
-  local credential = DoorLock.types.DlCredential(
+  local credential = DoorLock.types.CredentialStruct(
     {
-      credential_type = DoorLock.types.DlCredentialType.PIN,
+      credential_type = DoorLock.types.CredentialTypeEnum.PIN,
       credential_index = slot_number,
     }
   )
@@ -178,12 +182,12 @@ local function init_code_slot(slot_number, name, device)
       device.id,
       DoorLock.server.commands.SetCredential(
         mock_device, 10, -- endpoint
-        DoorLock.types.DlDataOperationType.ADD, -- operation_type
+        DoorLock.types.DataOperationTypeEnum.ADD, -- operation_type
         credential, -- credential
         "1234", -- credential_data
         nil, -- user_index
-        DoorLock.types.DlUserStatus.OCCUPIED_ENABLED, -- user_status
-        DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+        DoorLock.types.UserStatusEnum.OCCUPIED_ENABLED, -- user_status
+        DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
       ),
     }
   )
@@ -385,7 +389,7 @@ test.register_coroutine_test(
         {capability = capabilities.lockCodes.ID, command = "requestCode", args = {1}},
       }
     )
-    local credential = {credential_type = types.DlCredentialType.PIN, credential_index = 1}
+    local credential = {credential_type = types.CredentialTypeEnum.PIN, credential_index = 1}
     test.socket.matter:__expect_send(
       {mock_device.id, DoorLock.server.commands.GetCredentialStatus(mock_device, 10, credential)}
     )
@@ -430,7 +434,7 @@ test.register_coroutine_test(
         {capability = capabilities.lockCodes.ID, command = "requestCode", args = {1}},
       }
     )
-    local credential = {credential_type = types.DlCredentialType.PIN, credential_index = 1}
+    local credential = {credential_type = types.CredentialTypeEnum.PIN, credential_index = 1}
     test.socket.matter:__expect_send(
       {mock_device.id, DoorLock.server.commands.GetCredentialStatus(mock_device, 10, credential)}
     )
@@ -487,7 +491,7 @@ test.register_coroutine_test(
     )
     test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
     test.mock_time.advance_time(5)
-    local credential = types.DlCredential({credential_type = types.DlCredentialType.PIN, credential_index = 1})
+    local credential = types.CredentialStruct({credential_type = types.CredentialTypeEnum.PIN, credential_index = 1})
     test.socket.capability:__expect_send(
       mock_device:generate_test_message(
         "main", capabilities.lockCodes.scanCodes("Scanning")
@@ -516,7 +520,7 @@ test.register_coroutine_test(
           .codeChanged("1 unset", {data = {codeName = "Code 1"}, state_change = true})
       )
     )
-    credential = types.DlCredential({credential_type = types.DlCredentialType.PIN, credential_index = 2})
+    credential = types.CredentialStruct({credential_type = types.CredentialTypeEnum.PIN, credential_index = 2})
     test.socket.matter:__expect_send(
       {mock_device.id, DoorLock.server.commands.GetCredentialStatus(mock_device, 10, credential)}
     )
@@ -585,7 +589,7 @@ test.register_coroutine_test(
       DoorLock.server.commands.ClearCredential(
         mock_device,
         10,
-        {credential_type = types.DlCredentialType.PIN, credential_index = 1}
+        {credential_type = types.CredentialTypeEnum.PIN, credential_index = 1}
       )
     })
 
@@ -633,14 +637,14 @@ test.register_coroutine_test(
         mock_device.id,
         DoorLock.server.commands.SetCredential(
           mock_device, 10, -- endpoint
-          DoorLock.types.DlDataOperationType.ADD, -- operation_type
-          DoorLock.types.DlCredential(
-            {credential_type = DoorLock.types.DlCredentialType.PIN, credential_index = code_slot}
+          DoorLock.types.DataOperationTypeEnum.ADD, -- operation_type
+          DoorLock.types.CredentialStruct(
+            {credential_type = DoorLock.types.CredentialTypeEnum.PIN, credential_index = code_slot}
           ), -- credential
           "1234", -- credential_data
           nil, -- user_index
-          DoorLock.types.DlUserStatus.OCCUPIED_ENABLED, -- user_status
-          DoorLock.types.DlUserType.UNRESTRICTED_USER -- user_type
+          DoorLock.types.UserStatusEnum.OCCUPIED_ENABLED, -- user_status
+          DoorLock.types.UserTypeEnum.UNRESTRICTED_USER -- user_type
         ),
       }
     )
@@ -754,9 +758,9 @@ test.register_message_test(
         DoorLock.server.events.LockUserChange:build_test_event_report(
           mock_device, 10, -- endpoint
           {
-            lock_data_type = types.DlLockDataType.PIN,
-            data_operation_type = types.DlDataOperationType.ADD,
-            operation_source = types.DlOperationSource.KEYPAD,
+            lock_data_type = types.LockDataTypeEnum.PIN,
+            data_operation_type = types.DataOperationTypeEnum.ADD,
+            operation_source = types.OperationSourceEnum.KEYPAD,
             user_index = 0x1,
             data_index = 0x1, -- corresponds to credential_index on the user due to a cred being added
           }
@@ -802,9 +806,9 @@ test.register_coroutine_test(
         DoorLock.server.events.LockUserChange:build_test_event_report(
           mock_device, 10, -- endpoint
           {
-            lock_data_type = types.DlLockDataType.PIN,
-            data_operation_type = types.DlDataOperationType.CLEAR,
-            operation_source = types.DlOperationSource.KEYPAD,
+            lock_data_type = types.LockDataTypeEnum.PIN,
+            data_operation_type = types.DataOperationTypeEnum.CLEAR,
+            operation_source = types.OperationSourceEnum.KEYPAD,
             user_index = 0x1,
             data_index = 0x1, -- corresponds to credential_index
           }
@@ -865,9 +869,9 @@ test.register_coroutine_test(
         DoorLock.server.events.LockUserChange:build_test_event_report(
           mock_device, 10, -- endpoint
           {
-            lock_data_type = types.DlLockDataType.USER_INDEX,
-            data_operation_type = types.DlDataOperationType.CLEAR,
-            operation_source = types.DlOperationSource.KEYPAD,
+            lock_data_type = types.LockDataTypeEnum.USER_INDEX,
+            data_operation_type = types.DataOperationTypeEnum.CLEAR,
+            operation_source = types.OperationSourceEnum.KEYPAD,
             user_index = 0xFFFE,
           }
         ),
