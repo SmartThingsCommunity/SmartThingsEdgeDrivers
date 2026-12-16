@@ -22,13 +22,16 @@ function LockLifecycle.device_added(driver, device)
     -- and should be migrated manually by the user.
     device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     device:set_field(consts.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true }) -- persist the migration event in the datastore
+    -- the initial state is read by the refresh in init, which follows added.
+  else
+    -- set initial state. Any device not migrated above may be initialised by a sub-driver's own init
+    -- (legacy-handlers, lock-without-codes), which does not refresh.
+    driver:inject_capability_command(device, {
+      capability = capabilities.refresh.ID,
+      command = capabilities.refresh.commands.refresh.NAME,
+      args = {}
+    })
   end
-  -- set initial state
-  driver:inject_capability_command(device, {
-    capability = capabilities.refresh.ID,
-    command = capabilities.refresh.commands.refresh.NAME,
-    args = {}
-  })
 end
 
 function LockLifecycle.init(driver, device)

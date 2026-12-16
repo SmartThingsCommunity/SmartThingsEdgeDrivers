@@ -52,15 +52,6 @@ local function added()
   test.socket.device_lifecycle:__queue_receive({ mock_device.id, "added" })
   test.socket.capability:__expect_send( mock_device:generate_test_message("main", capabilities.lockCodes.migrated(true,  { visibility = { displayed = false } })))
 
-  test.socket.zwave:__expect_send(
-    DoorLock:OperationGet({}):build_test_tx(mock_device.id)
-  )
-  test.socket.zwave:__expect_send(
-    Battery:Get({}):build_test_tx(mock_device.id)
-  )
-  test.socket.zwave:__expect_send(
-    UserCode:UsersNumberGet({}):build_test_tx(mock_device.id)
-  )
   test.wait_for_events()
   assert(mock_device:get_field(constants.DRIVER_STATE.SLGA_MIGRATED) == true, "Device should be marked as migrated")
 end

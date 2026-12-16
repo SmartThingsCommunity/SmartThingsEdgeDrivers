@@ -88,20 +88,14 @@ end
 -- ============================================================================
 
 test.register_coroutine_test(
-  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and injects refresh",
+  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and leaves the refresh to init",
   function()
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
-
-    -- Migrated event emitted for TYPED+lockCodes device
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
-    -- inject_capability_command calls the refresh handler:
-    -- DoorLock:OperationGet, Battery:Get, UserCode:UsersNumberGet (no cached values)
-    test.socket.zwave:__expect_send(DoorLock:OperationGet({}):build_test_tx(mock_device_typed.id))
-    test.socket.zwave:__expect_send(Battery:Get({}):build_test_tx(mock_device_typed.id))
-    test.socket.zwave:__expect_send(UserCode:UsersNumberGet({}):build_test_tx(mock_device_typed.id))
+    -- no refresh: the device is now migrated, so the init that follows added injects it
     test.wait_for_events()
 
     assert(
@@ -293,17 +287,10 @@ test.register_coroutine_test(
   "driver_switched: device with lockCodes and migrated=true persists SLGA_MIGRATED and updates metadata",
   function()
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
-
-    -- Migrated event emitted for TYPED+lockCodes device
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
-    -- inject_capability_command calls the refresh handler:
-    -- DoorLock:OperationGet, Battery:Get, UserCode:UsersNumberGet (no cached values)
-    test.socket.zwave:__expect_send(DoorLock:OperationGet({}):build_test_tx(mock_device_typed.id))
-    test.socket.zwave:__expect_send(Battery:Get({}):build_test_tx(mock_device_typed.id))
-    test.socket.zwave:__expect_send(UserCode:UsersNumberGet({}):build_test_tx(mock_device_typed.id))
     test.wait_for_events()
 
     -- driverSwitched occurs after added, so migrated=true is already set in the capability state cache

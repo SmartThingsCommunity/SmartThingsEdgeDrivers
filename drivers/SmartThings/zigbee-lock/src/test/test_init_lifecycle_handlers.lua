@@ -114,45 +114,14 @@ end
 -- ============================================================================
 
 test.register_coroutine_test(
-  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and injects refresh",
+  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and leaves the refresh to init",
   function()
-    test.timer.__create_and_queue_test_time_advance_timer(15, "oneshot")
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
-
-    -- Migrated event is emitted before the injected refresh
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
-    -- inject_capability_command calls the refresh handler inline
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.LockState:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      Alarms.attributes.AlarmCount:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.MaxPINCodeLength:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.MinPINCodeLength:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_typed),
-    })
-    test.wait_for_events()
-    -- the refresh handler delays the sync by 15 seconds
-    test.mock_time.advance_time(15)
-    expect_sync_device_state(mock_device_typed)
+    -- no refresh: the device is now migrated, so the init that follows added injects it
     test.wait_for_events()
 
     assert(
@@ -501,43 +470,11 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "driver_switched: device with lockCodes and migrated=true persists SLGA_MIGRATED and updates metadata",
   function()
-    test.timer.__create_and_queue_test_time_advance_timer(15, "oneshot")
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
-
-    -- Migrated event is emitted before the injected refresh
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
-    -- inject_capability_command calls the refresh handler inline
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.LockState:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      Alarms.attributes.AlarmCount:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.MaxPINCodeLength:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.MinPINCodeLength:read(mock_device_typed),
-    })
-    test.socket.zigbee:__expect_send({
-      mock_device_typed.id,
-      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_typed),
-    })
-    test.wait_for_events()
-    -- the refresh handler delays the sync by 15 seconds
-    test.mock_time.advance_time(15)
-    expect_sync_device_state(mock_device_typed)
     test.wait_for_events()
 
     -- driverSwitched occurs after added, so migrated=true is already set in the capability state cache

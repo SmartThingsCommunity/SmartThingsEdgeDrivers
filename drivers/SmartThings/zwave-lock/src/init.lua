@@ -24,7 +24,8 @@ local capability_handlers = require "lock_handlers.capabilities"
 local LockLifecycle = {}
 
 function LockLifecycle.device_added(driver, device)
-  if device:supports_capability(capabilities.lockCodes) and device._provisioning_state == "TYPED" then
+  local migrate_now = device:supports_capability(capabilities.lockCodes) and device._provisioning_state == "TYPED"
+  if migrate_now then
     -- set the migrated field to true so new devices use lockCredentials/lockUsers from the start.
     -- auto-migration is only run for typed devices, as provisioned devices have already been onboarded,
     -- and should be migrated manually by the user.
@@ -34,12 +35,15 @@ function LockLifecycle.device_added(driver, device)
   if device:supports_capability(capabilities.tamperAlert) then
     device:emit_event(capabilities.tamperAlert.tamper.clear())
   end
-  -- set initial state
-  driver:inject_capability_command(device, {
-    capability = capabilities.refresh.ID,
-    command = capabilities.refresh.commands.refresh.NAME,
-    args = {}
-  })
+  if not migrate_now then
+    -- set initial state. A device migrated above gets it from the refresh in init, which follows added;
+    -- any other device may be initialised by the legacy-handlers init, which does not refresh.
+    driver:inject_capability_command(device, {
+      capability = capabilities.refresh.ID,
+      command = capabilities.refresh.commands.refresh.NAME,
+      args = {}
+    })
+  end
 end
 
 function LockLifecycle.init(driver, device)
