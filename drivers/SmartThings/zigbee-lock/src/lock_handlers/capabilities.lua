@@ -143,9 +143,9 @@ function CapabilityHandlers.add_credential(driver, device, command)
     return
   end
 
-  local credentials_full = #(tables.get_state(device, "credentials") or {}) >= tables.get_max_entries(device, "credentials")
+  local credentials_full = tables.is_full(device, "credentials")
   -- if we are being asked to create a new user (index 0), this also needs a free user index.
-  local users_full = (user_index == 0) and #(tables.get_state(device, "users") or {}) >= tables.get_max_entries(device, "users")
+  local users_full = (user_index == 0) and tables.is_full(device, "users")
   if credentials_full or users_full then
     lock_utils.emit_command_result(device, capabilities.lockCredentials, consts.LOCK_CREDENTIALS.ADD, consts.COMMAND_RESULT.RESOURCE_EXHAUSTED)
     return
@@ -278,8 +278,7 @@ function CapabilityHandlers.refresh(driver, device, cmd)
     if (device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.minPinCodeLen.NAME) == nil) then
       device:send(clusters.DoorLock.attributes.MinPINCodeLength:read(device))
     end
-    if (device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.pinUsersSupported.NAME) == nil) or
-       (device:get_latest_state("main", capabilities.lockUsers.ID, capabilities.lockUsers.totalUsersSupported.NAME) == nil) then
+    if lock_utils.capacity_unknown(device) then
       device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
     end
 

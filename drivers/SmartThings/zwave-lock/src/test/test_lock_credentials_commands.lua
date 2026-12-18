@@ -248,6 +248,57 @@ test.register_coroutine_test(
   }
 )
 
+-- A migrated lock whose capacity was never read (pinUsersSupported and
+-- totalUsersSupported both unset, as when the lock does not answer
+-- UsersNumberGet and lockCodes.maxCodes is not in the hub's state) must not be
+-- held to an assumed limit: the lock is the authority on whether it is full.
+local function numbered_entries(count)
+  local users, credentials = {}, {}
+  for i = 1, count do
+    table.insert(users, { userIndex = i, userName = "User " .. i, userType = "guest" })
+    table.insert(credentials, { userIndex = i, credentialIndex = i, credentialType = "pin", credentialName = "User " .. i })
+  end
+  return users, credentials
+end
+
+test.register_coroutine_test(
+  "addCredential: sends the code to the lock when the lock's capacity is unknown",
+  function()
+    local users, credentials = numbered_entries(20)
+    seed_users(users)
+    seed_credentials(credentials)
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "addCredential",
+        args = { 0, "guest", "pin", "1234" } },
+    })
+    expect_set_pin_code(21, "1234")
+    test.wait_for_events()
+
+    queue_user_code_added(21)
+    table.insert(credentials, { userIndex = 21, credentialIndex = 21, credentialType = "pin", credentialName = "Guest 21" })
+    table.insert(users, { userIndex = 21, userName = "Guest 21", userType = "guest" })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials(credentials, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockUsers.users(users, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "addCredential", statusCode = "success", userIndex = 21, credentialIndex = 21 },
+          { state_change = true, visibility = { displayed = false } }
+        ))
+    )
+    test.wait_for_events()
+  end,
+  {
+    min_api_version = 15
+  }
+)
+
 -- ============================================================================
 -- updateCredential
 -- ============================================================================

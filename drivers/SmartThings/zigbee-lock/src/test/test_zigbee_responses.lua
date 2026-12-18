@@ -198,13 +198,22 @@ test.register_coroutine_test(
   function()
     mock_device:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, {})
 
-    -- Set up the sync state at the last code index
-    -- get_max_entries defaults to 20 when attribute is missing, so use user_id 20
+    -- the lock reports 20 user slots; set up the sync state at the last code index
+    test.socket.zigbee:__queue_receive({
+      mock_device.id,
+      DoorLock.attributes.NumberOfPINUsersSupported:build_test_attr_report(mock_device, 20),
+    })
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
+      capabilities.lockCredentials.pinUsersSupported(20, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
+      capabilities.lockUsers.totalUsersSupported(20, { visibility = { displayed = false } })))
+    test.wait_for_events()
+
     mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
     mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
     mock_device:set_field(constants.SYNC.CODE_INDEX, 20, {})
 
-    -- Receive GetPINCodeResponse for user_id 20 (at default max)
+    -- Receive GetPINCodeResponse for user_id 20 (at the reported max)
     test.socket.zigbee:__queue_receive({
       mock_device.id,
       DoorLock.client.commands.GetPINCodeResponse.build_test_rx(

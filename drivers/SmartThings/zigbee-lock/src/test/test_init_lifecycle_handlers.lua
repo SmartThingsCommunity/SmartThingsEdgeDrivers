@@ -51,6 +51,21 @@ local function expect_sync_device_state(device)
   test.socket.zigbee:__expect_send({ device.id, DoorLock.server.commands.GetPINCode(device, 0) })
 end
 
+-- Helper: init reads the lock's capacity (NumberOfPINUsersSupported) only while it has not been reported.
+local function expect_capacity_read(device)
+  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(device) })
+end
+
+-- Helper: the lock reports how many PIN users it supports.
+local function report_pin_users_supported(device, count)
+  test.socket.zigbee:__queue_receive({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:build_test_attr_report(device, count) })
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockCredentials.pinUsersSupported(count, { visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockUsers.totalUsersSupported(count, { visibility = { displayed = false } })))
+  test.wait_for_events()
+end
+
 -- Helper: expect the messages produced by the legacy reload_all_codes path after
 -- the 2-second doConfigure timer fires on a non-SLGA_MIGRATED device.
 -- Unlike sync_device_state, reload_all_codes emits scanCodes("Scanning") and
@@ -243,6 +258,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
 
     test.mock_time.advance_time(15)
@@ -423,6 +439,7 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
     )
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
     -- the sync is delayed so the number of supported users can be read first
     test.mock_time.advance_time(15)
@@ -445,6 +462,28 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_capacity_read(mock_device_base)
+    test.wait_for_events()
+    mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
+  end,
+  { test_init = make_test_init(mock_device_base) }
+)
+
+test.register_coroutine_test(
+  "init: migrated device whose capacity has been reported does not read it again",
+  function()
+    mock_device_base:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
+    mock_device_base:set_field(constants.SYNC.CODES_SYNCED, constants.SYNC.CODES_SYNC_VERSION, { persist = true })
+    report_pin_users_supported(mock_device_base, 30)
+
+    test.socket.device_lifecycle:__queue_receive({ mock_device_base.id, "init" })
+    test.socket.capability:__expect_send(
+      mock_device_base:generate_test_message("main",
+        capabilities.lockCodes.migrated(true, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device_base:generate_test_message("main",
+        capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    -- no NumberOfPINUsersSupported read
     test.wait_for_events()
     mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
   end,

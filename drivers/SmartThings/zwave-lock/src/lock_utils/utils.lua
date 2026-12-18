@@ -9,6 +9,13 @@ local UserCode = (require "st.zwave.CommandClass.UserCode")({ version = 1 })
 
 local lock_utils = {}
 
+-- [[ LOCK CAPACITY ]] --
+
+-- Return true if the lock has not reported how many users/PINs it supports, so its capacity should be read.
+function lock_utils.capacity_unknown(device)
+  return tables.get_max_entries(device, "users") == nil or tables.get_max_entries(device, "credentials") == nil
+end
+
 -- [[ BUSY STATE MANAGEMENT ]] --
 
 -- Check if we are currently busy performing a task, or at least 10 seconds have passed since the busy state was last set.
@@ -97,7 +104,8 @@ function lock_utils.continue_code_sync(device, occupied, available)
     device:set_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES, (device:get_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES) or 0) + 1)
   end
 
-  if code_index >= tables.get_max_entries(device, "credentials") or
+  local max_entries = tables.get_max_entries(device, "credentials")
+  if (max_entries ~= nil and code_index >= max_entries) or
    (device:get_field(consts.SYNC.CONSECUTIVE_UNOCCUPIED_CODES) or 0) > 5 then
     -- stop if we hit the max number of codes supported by the lock, or if we have received 5 consecutive unoccupied codes.
     device:set_field(consts.SYNC.CODE_INDEX, nil, { persist = true })

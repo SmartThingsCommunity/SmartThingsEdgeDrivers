@@ -11,7 +11,8 @@ local table_utils = {}
 --
 --   capability        SmartThings capability (used for device support checks and to get latest state)
 --   attribute         Capability attribute function (used to emit state)
---   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table
+--   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table.
+--                     It may be nil if the lock has not reported it, in which case the table has no local limit.
 --   match_key         Key used to identify entries in flat tables
 --   required_keys     Keys that must be non-nil when adding an entry
 --   persistent_field  device:set_field key used to back up the table across restarts
@@ -154,7 +155,16 @@ end
 function table_utils.get_max_entries(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return end
-  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME, 20) -- arbitrary, default to 20 if the attribute is missing
+  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME)
+end
+
+-- Return true if the named table has reached its max_entries limit.
+function table_utils.is_full(device, table_name)
+  local def = resolve_table_def(device, table_name)
+  if not def then return true end
+  local max_entries = table_utils.get_max_entries(device, table_name)
+  if max_entries == nil then return false end
+  return #(table_utils.get_state(device, def) or {}) >= max_entries
 end
 
 -- Add an entry to a named table. The entry must satisfy all required_keys for
@@ -169,7 +179,7 @@ function table_utils.add_entry(device, table_name, entry)
   local t = table_utils.get_state(device, def)
   if not t then return COMMAND_RESULT.FAILURE end
 
-  if #t >= table_utils.get_max_entries(device, table_name) then
+  if table_utils.is_full(device, table_name) then
     device.log.warn(string.format(
       "table_helpers: cannot add entry to %q, max entries reached", table_name
     ))

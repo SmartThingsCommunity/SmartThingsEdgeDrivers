@@ -41,9 +41,14 @@ function LockLifecycle.init(driver, device)
     -- ensure lockCodes capability state is reflected correctly for already migrated devices
     device:emit_event(capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     device:emit_event(capabilities.lockCredentials.supportedCredentials({ consts.CRED_TYPE_PIN }, { visibility = { displayed = false } }))
-  elseif not lock_pins_supported_by_profile then
+  end
+
+  if not lock_pins_supported_by_profile then
     -- generically fingerprinted profiles do not have any codes/users/credentials capabilities.
     -- We should check its PIN users if it should be re-profiled.
+    device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
+  elseif device:supports_capability(capabilities.lockCredentials) and lock_utils.capacity_unknown(device) then
+    -- read the lock's capacity if it has never been reported, so the user/credential tables know their limits.
     device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
   end
 

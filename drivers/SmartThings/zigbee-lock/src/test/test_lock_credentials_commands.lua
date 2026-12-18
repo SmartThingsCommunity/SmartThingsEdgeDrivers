@@ -135,6 +135,52 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
+  "addCredential: sends the code to the lock when the lock's capacity is unknown",
+  function()
+    local users, credentials = {}, {}
+    for i = 1, 20 do
+      table.insert(users, { userIndex = i, userName = "User " .. i, userType = "guest" })
+      table.insert(credentials, { userIndex = i, credentialIndex = i, credentialType = "pin", credentialName = "User " .. i })
+    end
+    seed_users(users)
+    seed_credentials(credentials)
+
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = capabilities.lockCredentials.ID, command = "addCredential",
+        args = { 0, "guest", "pin", "1234" } },
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device.id,
+      DoorLock.server.commands.SetPINCode(mock_device,
+        21, DoorLockUserStatus.OCCUPIED_ENABLED, DoorLockUserType.UNRESTRICTED, "1234"),
+    })
+    test.wait_for_events()
+
+    test.socket.zigbee:__queue_receive({
+      mock_device.id,
+      DoorLock.client.commands.SetPINCodeResponse.build_test_rx(mock_device, SetCodeStatus.SUCCESS),
+    })
+    table.insert(credentials, { userIndex = 21, credentialIndex = 21, credentialType = "pin", credentialName = "Guest 21" })
+    table.insert(users, { userIndex = 21, userName = "Guest 21", userType = "guest" })
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.credentials(credentials, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockUsers.users(users, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device:generate_test_message("main",
+        capabilities.lockCredentials.commandResult(
+          { commandName = "addCredential", statusCode = "success", userIndex = 21, credentialIndex = 21 },
+          { state_change = true, visibility = { displayed = false } }
+        ))
+    )
+    test.wait_for_events()
+  end
+)
+
+test.register_coroutine_test(
   "addCredential: emits failure when the lock returns GENERAL_FAILURE",
   function()
     test.socket.capability:__queue_receive({

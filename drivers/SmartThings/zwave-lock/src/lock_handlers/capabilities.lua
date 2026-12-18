@@ -297,8 +297,7 @@ function CapabilityHandlers.refresh(driver, device, cmd)
 
   if device:supports_capability(capabilities.lockCredentials) then
     -- If we are missing the cached values for these attributes, read them so we can properly manage them locally
-    if (device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.pinUsersSupported.NAME) == nil) or
-       (device:get_latest_state("main", capabilities.lockUsers.ID, capabilities.lockUsers.totalUsersSupported.NAME) == nil) then
+    if lock_utils.capacity_unknown(device) then
       device:send(UserCode:UsersNumberGet({}))
     end
 
