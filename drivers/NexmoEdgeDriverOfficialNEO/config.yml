@@ -1,0 +1,5 @@
+name: "NexmosphereEdgeDriverNEO_A"
+packageKey: "NexmosphereEdgeDriverNEO_A"
+permissions:
+  lan: {}
+  discovery: {}
