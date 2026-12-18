@@ -5,6 +5,7 @@ from pathlib import Path
 
 cwd = os.getcwd()
 missing_category_profiles = []
+blank_label_components = []
 deleted_profiles = []
 
 changed_files = os.environ.get('ALL_CHANGED_FILES', '').split()
@@ -36,6 +37,14 @@ for file in changed_files:
             print("Skipping %s - no components found" % file_basename)
             os.chdir(cwd)
             continue
+
+        # Component labels may be omitted, but the platform rejects blank ones
+        for component in profile['components']:
+            if 'label' in component:
+                label = component['label']
+                if label is None or not str(label).strip():
+                    print("BLANK LABEL: %s (component '%s')" % (file, component.get('id')))
+                    blank_label_components.append((file, component.get('id')))
 
         # Find the main component and verify it has a categories field
         main_component = next(
@@ -70,6 +79,13 @@ with open("profile-categories-comment-body.md", "w") as f:
     else:
         f.write("Profile category check: :white_check_mark: Passed - all profiles have a category defined.\n")
 
+    if blank_label_components:
+        f.write("\nComponent label check: :x: **Blank component labels detected.**\n\n")
+        f.write("The platform rejects driver uploads with `Component label cannot be blank`. ")
+        f.write("Give these components a real `label` or remove the `label` field:\n\n")
+        for profile, component_id in blank_label_components:
+            f.write("- `%s` (component `%s`)\n" % (profile, component_id))
+
     if deleted_profiles:
         f.write("\n:warning: **Deleted profile files detected:**\n")
         for deleted in deleted_profiles:
@@ -78,5 +94,5 @@ with open("profile-categories-comment-body.md", "w") as f:
 with open("profile-categories-comment-body.md", "r") as f:
     print("\n" + f.read())
 
-if missing_category_profiles:
+if missing_category_profiles or blank_label_components:
     sys.exit(1)

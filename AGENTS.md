@@ -101,6 +101,7 @@ Load the `understanding-lua-libraries` skill for detailed information on the lua
 ### ✅ ALWAYS
 - Run tests before considering a change complete
 - Run luacheck on modified Lua files
+- Check changed profiles and fingerprints against the validation scripts in `.github/scripts/`; CI runs them on PRs and a failure is reported in a PR comment
 - Use existing capabilities from the SmartThings reference before creating custom ones
 - Follow the existing driver structure patterns in this repo
 - Use `require` paths relative to `src/` for driver code, and `lua_libs/` for library code
