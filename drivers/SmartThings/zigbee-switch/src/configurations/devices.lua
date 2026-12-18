@@ -30,6 +30,15 @@ local devices = {
       [constants.SIMPLE_METERING_DIVISOR_KEY] = 100
     }
   },
+  THIRDREALITY_METERING_PLUG = {
+    FINGERPRINTS = {
+      { mfr = "Third Reality, Inc", model = "3RSP02064Z" }
+    },
+    METERING_FIELDS_IF_UNSET = {
+      [constants.SIMPLE_METERING_DIVISOR_KEY] = 1000,
+      [constants.ELECTRICAL_MEASUREMENT_DIVISOR_KEY] = 10
+    }
+  },
   JASCO_DIMMER_POWER_ENERGY = {
     FINGERPRINTS = {
       { mfr = "Jasco Products", model = "43082" }
