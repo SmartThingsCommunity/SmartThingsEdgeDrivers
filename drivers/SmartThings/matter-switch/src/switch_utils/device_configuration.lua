@@ -257,6 +257,15 @@ end
 function DeviceConfiguration.match_profile(driver, device)
   if profiling_data_still_required(device) then return end
 
+  -- Zimi devices set up by sub_drivers/zimi: one child device per output and per button. This is called from here,
+  -- not only from the sub-driver, because the electrical-sensor and power-source handlers re-run match_profile.
+  if switch_utils.get_product_override_field(device, "needs_zimi_subdriver") then
+    local zimi_cfg = require("sub_drivers.zimi.zimi_utils.device_configuration")
+    if zimi_cfg.uses_zimi_layout(device) then
+      return zimi_cfg.match_profile(driver, device)
+    end
+  end
+
   local default_endpoint_id = switch_utils.find_default_endpoint(device)
   local optional_component_capabilities
   local updated_profile
