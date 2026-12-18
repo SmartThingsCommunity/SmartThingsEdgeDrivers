@@ -12,7 +12,8 @@ local table_utils = {}
 --
 --   capability        SmartThings capability (used for device support checks and to get latest state)
 --   attribute         Capability attribute function (used to emit state)
---   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table
+--   max_entries       Attribute of the capability that defines the maximum number of entries allowed in the table.
+--                     It may be nil if the lock has not reported it, in which case the table has no local limit.
 --   match_key         Key used to identify entries in flat tables
 --   required_keys     Keys that must be non-nil when adding an entry
 --   persistent_field  device:set_field key used to back up the table across restarts
@@ -154,7 +155,7 @@ end
 function table_utils.get_max_entries(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return end
-  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME, 20) -- arbitrary, default to 20 if the attribute is missing
+  return device:get_latest_state("main", def.capability.ID, def.max_entries.NAME)
 end
 
 -- Return true if the named table has reached its max_entries limit. A programming user, and the credential it owns,
@@ -162,6 +163,8 @@ end
 function table_utils.is_full(device, table_name)
   local def = resolve_table_def(device, table_name)
   if not def then return true end
+  local max_entries = table_utils.get_max_entries(device, table_name)
+  if max_entries == nil then return false end
   local programming_users = {}
   for _, user in ipairs(table_utils.get_state(device, "users") or {}) do
     if user.userType == consts.PROGRAMMING_USER.USER_TYPE then programming_users[user.userIndex] = true end
@@ -170,7 +173,7 @@ function table_utils.is_full(device, table_name)
   for _, entry in ipairs(table_utils.get_state(device, def) or {}) do
     if not programming_users[entry.userIndex] then count = count + 1 end
   end
-  return count >= table_utils.get_max_entries(device, table_name)
+  return count >= max_entries
 end
 
 -- Add an entry to a named table. The entry must satisfy all required_keys for

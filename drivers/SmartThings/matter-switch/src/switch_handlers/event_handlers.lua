@@ -39,8 +39,12 @@ function EventHandlers.multi_press_complete_handler(driver, device, ib, response
   -- emit number of times, multiple presses have been completed
   if ib.data and not switch_utils.get_field_for_endpoint(device, fields.IGNORE_NEXT_MPC, ib.endpoint_id) then
     local press_value = ib.data.elements.total_number_of_presses_counted.value
-    --capability only supports up to 6 presses
-    if press_value < 7 then
+    if press_value == 0 then
+      -- Matter Application Cluster 1.13.6.7: 0 means an aborted multi-press sequence (more presses than
+      -- MultiPressMax), so there is no button event to emit
+      device.log.info("Multi-press sequence aborted, no button event emitted")
+    elseif press_value < 7 then
+      --capability only supports up to 6 presses
       local button_event = capabilities.button.button.pushed({state_change = true})
       if press_value == 2 then
         button_event = capabilities.button.button.double({state_change = true})

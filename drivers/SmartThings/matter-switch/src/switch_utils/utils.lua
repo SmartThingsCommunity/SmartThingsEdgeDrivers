@@ -162,9 +162,21 @@ function utils.find_max_subset_device_type(ep, device_type_set)
   return (primary_dt_id > 0) and primary_dt_id or nil
 end
 
---- Lights and Switches are Device Types that have Superset-style functionality
---- For all other device types, this function should be used to identify the primary device type
+--- Identifies the primary device type of an endpoint.
 function utils.find_primary_device_type(ep_info)
+  local light_or_switch_dt_id = utils.find_max_subset_device_type(ep_info, fields.DEVICE_TYPE_ID.LIGHT)
+    or utils.find_max_subset_device_type(ep_info, fields.DEVICE_TYPE_ID.SWITCH)
+  if light_or_switch_dt_id then return light_or_switch_dt_id end
+
+  -- Per the Matter Device Library (5.3), a Mounted On/Off Control may also list On/Off Plug-in Unit
+  -- for backwards compatibility. Ensure the Mounted device type always takes precedence.
+  for _, dt in ipairs(ep_info.device_types) do
+    if dt.device_type_id == fields.DEVICE_TYPE_ID.MOUNTED_ON_OFF_CONTROL or
+      dt.device_type_id == fields.DEVICE_TYPE_ID.MOUNTED_DIMMABLE_LOAD_CONTROL then
+      return dt.device_type_id
+    end
+  end
+
   for _, dt in ipairs(ep_info.device_types) do
     if dt.device_type_id ~= fields.DEVICE_TYPE_ID.BRIDGED_NODE then
       -- if this is not a bridged node, return the first device type seen
@@ -450,6 +462,14 @@ end
 --- @param associated_endpoint_ids table EP IDs that are associated with the Electrical Sensor EP
 --- @return boolean
 function utils.set_fields_for_electrical_sensor_endpoint(device, electrical_sensor_ep, associated_endpoint_ids)
+  -- only associated EPs that host an OnOff server are profiled with the electrical tags, so drop the rest.
+  local onoff_associated_ep_ids = {}
+  for _, ep_id in ipairs(associated_endpoint_ids) do
+    if utils.find_cluster_on_ep(utils.get_endpoint_info(device, ep_id), clusters.OnOff.ID) then
+      table.insert(onoff_associated_ep_ids, ep_id)
+    end
+  end
+  associated_endpoint_ids = onoff_associated_ep_ids
   if #associated_endpoint_ids == 0 then
     return false
   else

@@ -4,7 +4,6 @@
 
 local capabilities = require "st.capabilities"
 local zcl_clusters = require "st.zigbee.zcl.clusters"
-local window_shade_utils = require "window_shade_utils"
 local window_shade_defaults = require "st.zigbee.defaults.windowShade_defaults"
 local device_management = require "st.zigbee.device_management"
 local Level = zcl_clusters.Level
@@ -26,11 +25,6 @@ local function level_attr_handler(driver, device, value, zb_rx)
   window_shade_defaults.default_current_lift_percentage_handler(driver, device, value, zb_rx)
 end
 
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  set_shade_level(device, level, command.component)
-end
-
 local do_refresh = function(self, device)
   device:send(Level.attributes.CurrentLevel:read(device))
 end
@@ -46,9 +40,6 @@ local feibit_handler = {
   capability_handlers = {
     [capabilities.windowShadeLevel.ID] = {
       [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd_handler
-    },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
     },
     [capabilities.refresh.ID] = {
       [capabilities.refresh.commands.refresh.NAME] = do_refresh,

@@ -37,7 +37,7 @@ local function notification_report_handler(self, device, cmd)
     device:emit_event(event)
   else
     zwave_handlers.door_operation_event_handler(self, device, cmd)
-    zwave_handlers.code_event_handler(self, device, cmd)
+    zwave_handlers.user_code_event_handler(self, device, cmd)
   end
 end
 

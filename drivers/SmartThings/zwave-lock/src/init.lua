@@ -62,6 +62,11 @@ function LockLifecycle.init(driver, device)
     device:emit_event(capabilities.tamperAlert.tamper.clear())
   end
 
+  -- read the lock's capacity if it has never been reported, so the user/credential tables know their limits.
+  if device:supports_capability(capabilities.lockCredentials) and lock_utils.capacity_unknown(device) then
+    device:send(UserCode:UsersNumberGet({}))
+  end
+
   -- ensure our user/credential state is accurate to the current device state.
   -- the delay allows the number of supported users to be read first.
   device.thread:call_with_delay(15, function() lock_utils.sync_device_state(device) end)

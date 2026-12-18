@@ -305,7 +305,16 @@ test.register_coroutine_test(
   }
 )
 
--- the default limit is 20 when the lock has not reported one
+-- the lock reports a limit of 20 user slots
+local function report_user_limit(device, limit)
+  test.socket.zwave:__queue_receive({ device.id, UserCode:UsersNumberReport({ supported_users = limit }) })
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockUsers.totalUsersSupported(limit, { state_change = true, visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockCredentials.pinUsersSupported(limit, { state_change = true, visibility = { displayed = false } })))
+  test.wait_for_events()
+end
+
 local function seed_guests_and_programming_code(device, guest_count)
   local users, credentials = { PROGRAMMING_USER_ENTRY }, { PROGRAMMING_CREDENTIAL }
   for i = 1, guest_count do
@@ -318,6 +327,7 @@ end
 test.register_coroutine_test(
   "addCredential: the programming code does not count toward the credential limit",
   function()
+    report_user_limit(yale_mock_device, 20)
     seed_guests_and_programming_code(yale_mock_device, 19)
     test.socket.capability:__queue_receive({ yale_mock_device.id,
       { capability = capabilities.lockCredentials.ID, command = "addCredential", args = { 0, "guest", "pin", "1234" } } })
@@ -337,6 +347,7 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "addCredential: a full lock is still full with a programming code",
   function()
+    report_user_limit(yale_mock_device, 20)
     seed_guests_and_programming_code(yale_mock_device, 20)
     test.socket.capability:__queue_receive({ yale_mock_device.id,
       { capability = capabilities.lockCredentials.ID, command = "addCredential", args = { 0, "guest", "pin", "1234" } } })

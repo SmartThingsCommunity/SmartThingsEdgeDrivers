@@ -372,6 +372,27 @@ test.register_message_test(
   }
 )
 
+test.register_coroutine_test(
+  "An aborted multi-press sequence (TotalNumberOfPressesCounted 0) emits no button event",
+  function()
+    test.socket.matter:__queue_receive({ mock_device.id,
+      clusters.Switch.events.MultiPressComplete:build_test_event_report(
+        mock_device, 1, {new_position = 1, total_number_of_presses_counted = 0, previous_position = 0}
+      )
+    })
+    test.wait_for_events()
+    test.socket.matter:__queue_receive({ mock_device.id,
+      clusters.Switch.events.MultiPressComplete:build_test_event_report(
+        mock_device, 1, {new_position = 1, total_number_of_presses_counted = 2, previous_position = 0}
+      )
+    })
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main", button_attr.double({state_change = true})))
+  end,
+  {
+     min_api_version = 15
+  }
+)
+
 test.register_message_test(
   "Handle multi press for 4 times", {
     {

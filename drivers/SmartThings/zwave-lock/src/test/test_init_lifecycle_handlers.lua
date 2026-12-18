@@ -75,6 +75,21 @@ local function expect_default_pin_length(device)
       capabilities.lockCredentials.maxPinCodeLen(10, { visibility = { displayed = false } })))
 end
 
+-- init reads the lock's capacity (UsersNumberGet) only while it has not been reported.
+local function expect_capacity_read(device)
+  test.socket.zwave:__expect_send(UserCode:UsersNumberGet({}):build_test_tx(device.id))
+end
+
+-- the lock reports how many users it supports
+local function report_user_limit(device, limit)
+  test.socket.zwave:__queue_receive({ device.id, UserCode:UsersNumberReport({ supported_users = limit }) })
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockUsers.totalUsersSupported(limit, { state_change = true, visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockCredentials.pinUsersSupported(limit, { state_change = true, visibility = { displayed = false } })))
+  test.wait_for_events()
+end
+
 -- ============================================================================
 -- added (device_added)
 -- ============================================================================
@@ -155,6 +170,7 @@ test.register_coroutine_test(
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
     )
     expect_default_pin_length(mock_device_base)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_base) }
@@ -174,6 +190,7 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
 
     -- the sync is delayed so the number of supported users can be read first
@@ -202,11 +219,30 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
 
     test.mock_time.advance_time(15)
     test.wait_for_events()
     mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
+  end,
+  { test_init = make_test_init(mock_device_base) }
+)
+
+test.register_coroutine_test(
+  "init: device whose capacity has been reported does not read it again",
+  function()
+    mock_device_base:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
+    report_user_limit(mock_device_base, 30)
+
+    test.socket.device_lifecycle:__queue_receive({ mock_device_base.id, "init" })
+    test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
+      capabilities.lockCodes.migrated(true, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
+      capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_default_pin_length(mock_device_base)
+    -- no UsersNumberGet
+    test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_base) }
 )
@@ -232,13 +268,16 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_base)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
-    -- second init: values are now cached, so only the migrated events are re-emitted
+    -- second init: PIN lengths are now cached, so only the migrated events are re-emitted.
+    -- the lock never answered UsersNumberGet, so its capacity is read again.
     test.socket.device_lifecycle:__queue_receive({ mock_device_base.id, "init" })
     test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
       capabilities.lockCodes.migrated(true, { visibility = { displayed = false } })))
     test.socket.capability:__expect_send(mock_device_base:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_base) }
@@ -254,6 +293,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device_schlage:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
     expect_default_pin_length(mock_device_schlage)
+    expect_capacity_read(mock_device_schlage)
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_schlage) }

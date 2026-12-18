@@ -110,6 +110,11 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "add_entry: returns RESOURCE_EXHAUSTED when the credentials table is at max capacity",
   function()
+    test.socket.capability:__expect_send(mock_device:generate_test_message("main",
+      capabilities.lockCredentials.pinUsersSupported(20, { visibility = { displayed = false } })))
+    mock_device:emit_event(capabilities.lockCredentials.pinUsersSupported(20, { visibility = { displayed = false } }))
+    test.wait_for_events()
+
     local entries = {}
     for i = 0, 19 do
       entries[#entries + 1] = { userIndex = i + 1, credentialIndex = i, credentialType = "pin" }
@@ -513,20 +518,20 @@ test.register_coroutine_test(
 -- ===========================================================================
 
 test.register_coroutine_test(
-  "get_max_entries: returns the default of 20 for the users table when the attribute is not set",
+  "get_max_entries: returns nil for the users table when the attribute is not set",
   function()
     local result = table_utils.get_max_entries(mock_device, "users")
-    assert(result == 20,
-      "Expected default max of 20, got: " .. tostring(result))
+    assert(result == nil,
+      "Expected nil, got: " .. tostring(result))
   end
 )
 
 test.register_coroutine_test(
-  "get_max_entries: returns the default of 20 for the credentials table when the attribute is not set",
+  "get_max_entries: returns nil for the credentials table when the attribute is not set",
   function()
     local result = table_utils.get_max_entries(mock_device, "credentials")
-    assert(result == 20,
-      "Expected default max of 20, got: " .. tostring(result))
+    assert(result == nil,
+      "Expected nil, got: " .. tostring(result))
   end
 )
 

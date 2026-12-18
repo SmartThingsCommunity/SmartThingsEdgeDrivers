@@ -5,7 +5,6 @@
 -- require st provided libraries
 local capabilities = require "st.capabilities"
 local clusters = require "st.zigbee.zcl.clusters"
-local window_shade_utils = require "window_shade_utils"
 local device_management = require "st.zigbee.device_management"
 local utils = require "st.utils"
 
@@ -31,20 +30,6 @@ local do_refresh = function(self, device)
   device:send(WindowCovering.attributes.CurrentPositionLiftPercentage:read(device))
   device:send(PowerConfiguration.attributes.BatteryPercentageRemaining:read(device))
   device:send(Basic.attributes.PowerSource:read(device))
-end
-
--- this is window_shade_level_cmd
-local function window_shade_level_cmd(driver, device, command)
-  local go_to_level = command.args.shadeLevel
-  -- send levels without inverting as: 0% closed (i.e., open) to 100% closed
-  device:send_to_component(command.component, WindowCovering.server.commands.GoToLiftPercentage(device, go_to_level))
-end
-
--- this is window_shade_preset_cmd
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  -- send levels without inverting as: 0% closed (i.e., open) to 100% closed
-  device:send_to_component(command.component, WindowCovering.server.commands.GoToLiftPercentage(device, level))
 end
 
 -- this is device_added
@@ -140,12 +125,6 @@ local screeninnovations_roller_shade_handler = {
     doConfigure = do_configure
   },
   capability_handlers = {
-    [capabilities.windowShadeLevel.ID] = {
-      [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd
-    },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
-    },
     [capabilities.refresh.ID] = {
       [capabilities.refresh.commands.refresh.NAME] = do_refresh,
     }

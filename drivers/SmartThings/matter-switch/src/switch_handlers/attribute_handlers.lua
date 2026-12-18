@@ -364,6 +364,7 @@ function AttributeHandlers.parts_list_handler(driver, device, ib, response)
     device.log.warn_with({hub_logs=true}, "Received a PartsList response after power topology has already been determined. Ignoring this response.")
     return
   end
+
   local tree_topology_eps = device:get_field(fields.ELECTRICAL_SENSOR_EPS)
   if tree_topology_eps == nil then
     device.log.warn_with({hub_logs=true}, "Received a PartsList response but no Electrical Sensor endpoints have been identified as supporting the Power Topology cluster with TREE feature. Ignoring this response.")
@@ -375,9 +376,15 @@ function AttributeHandlers.parts_list_handler(driver, device, ib, response)
     if ib.endpoint_id == tree_ep_info.endpoint_id then
       -- since EP response is being handled here, remove it from the ELECTRICAL_SENSOR_EPS table
       switch_utils.remove_field_index(device, fields.ELECTRICAL_SENSOR_EPS, i)
-      local associated_endpoints_ids = {}
+      -- Per spec, a TREE topology covers power "to/from itself and its child endpoints", so the Electrical Sensor's
+      -- own EP is always associated.
+      local associated_endpoints_ids = { tree_ep_info.endpoint_id }
+      local seen_endpoint_ids = { [tree_ep_info.endpoint_id] = true }
       for _, element in pairs(ib.data.elements or {}) do
-        table.insert(associated_endpoints_ids, element.value)
+        if not seen_endpoint_ids[element.value] then
+          seen_endpoint_ids[element.value] = true
+          table.insert(associated_endpoints_ids, element.value)
+        end
       end
       -- set the required profile elements ("-power", etc.) to one of these EP IDs for later profiling.
       -- set an assigned child key in the case this will emit events on an EDGE_CHILD device
@@ -385,6 +392,7 @@ function AttributeHandlers.parts_list_handler(driver, device, ib, response)
       break
     end
   end
+
   if switch_utils.is_field_empty(device, fields.ELECTRICAL_SENSOR_EPS) then
     device.log.info_with({hub_logs=true}, "All PartsList attribute responses for TREE Electrical Sensor endpoints have been handled, attempting to match profile")
     device:set_field(fields.profiling_data.POWER_TOPOLOGY, clusters.PowerTopology.types.Feature.TREE_TOPOLOGY, {persist=true})

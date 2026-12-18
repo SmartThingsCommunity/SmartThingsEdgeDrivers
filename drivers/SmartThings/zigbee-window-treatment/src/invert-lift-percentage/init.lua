@@ -4,7 +4,6 @@
 
 local capabilities = require "st.capabilities"
 local zcl_clusters = require "st.zigbee.zcl.clusters"
-local window_shade_utils = require "window_shade_utils"
 
 local WindowCovering = zcl_clusters.WindowCovering
 
@@ -65,11 +64,6 @@ local function window_shade_level_cmd(driver, device, command)
   set_shade_level(device, command.args.shadeLevel, command)
 end
 
-local function window_shade_preset_cmd(driver, device, command)
-  local level = window_shade_utils.get_preset_level(device, command.component)
-  set_shade_level(device, level, command)
-end
-
 local ikea_window_treatment = {
   NAME = "inverted lift percentage",
   zigbee_handlers = {
@@ -83,9 +77,6 @@ local ikea_window_treatment = {
     [capabilities.windowShadeLevel.ID] = {
       [capabilities.windowShadeLevel.commands.setShadeLevel.NAME] = window_shade_level_cmd
     },
-    [capabilities.windowShadePreset.ID] = {
-      [capabilities.windowShadePreset.commands.presetPosition.NAME] = window_shade_preset_cmd
-    }
   },
   can_handle = require("invert-lift-percentage.can_handle"),
 }

@@ -63,9 +63,11 @@ local function expect_refresh(device)
   test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(device) })
 end
 
--- the messages of the first init: the default handler reports the PIN support and the lock commands,
--- and the sub-driver reports the lock states, the door states and the single PIN of the DLM-300Z
+-- the messages of the first init: the default handler reports the PIN support and the lock commands
+-- and reads the number of PINs, as it is not reported yet, and the sub-driver reports the lock states,
+-- the door states and the single PIN of the DLM-300Z
 local function expect_init_events()
+  test.socket.zigbee:__expect_send({ mock_device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device) })
   test.socket.capability:__expect_send(
     mock_device:generate_test_message("main",
       capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
@@ -290,7 +292,7 @@ test.register_coroutine_test(
     expect_init_events()
     test.wait_for_events()
 
-    -- only the PIN support is reported again by the default handler
+    -- only the PIN support is reported again by the default handler, and the number of PINs is not read again
     test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
     test.socket.capability:__expect_send(
       mock_device:generate_test_message("main",
