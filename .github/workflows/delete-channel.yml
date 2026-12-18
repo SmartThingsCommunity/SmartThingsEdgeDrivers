@@ -19,18 +19,21 @@ jobs:
           bearerToken: ${{ secrets.TOKEN }}
           timeout: 10000
       - name: Store channel name
-        uses: actions/github-script@v5
-        with:
-          script: core.exportVariable('channel_name', '${{ format('{0}{1}', github.head_ref, github.event.number) }}')
-      - name: Get existing channel JSON
-        if: ${{ contains(steps.channels.outputs.response, env.channel_name) }}
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: echo "channel_name=${HEAD_REF}${PR_NUMBER}" >> "$GITHUB_ENV"
+      - name: Get existing channel ID
+        env:
+          RESPONSE: ${{ steps.channels.outputs.response }}
         run: |
-          jq -r ' .items[] | select(.name=="${{ env.channel_name }}") | @json ' <<< '${{ steps.channels.outputs.response}}' > channel.json
-          echo "CHANNEL_JSON=$(cat channel.json)" >> $GITHUB_ENV
-      - name: Assign the driver
+          channel_id=$(jq -r --arg name "$channel_name" 'first(.items[] | select(.name == $name) | .channelId) // empty' <<< "$RESPONSE")
+          echo "CHANNEL_ID=${channel_id}" >> "$GITHUB_ENV"
+      - name: Delete the channel
+        if: ${{ env.CHANNEL_ID != '' }}
         uses: fjogeleit/http-request-action@master
         with:
-          url: 'https://api.smartthings.com/distchannels/${{ fromJSON(env.CHANNEL_JSON).channelId }}'
+          url: 'https://api.smartthings.com/distchannels/${{ env.CHANNEL_ID }}'
           bearerToken: ${{ secrets.TOKEN }}
           method: DELETE
       - name: Find Comment
@@ -41,7 +44,7 @@ jobs:
           comment-author: 'github-actions[bot]'
           issue-number: ${{ github.event.number }}
       - name: post comment
-        if: ${{ steps.fc.outputs.comment-id != 0 }}
+        if: ${{ env.CHANNEL_ID != '' && steps.fc.outputs.comment-id != 0 }}
         uses: peter-evans/create-or-update-comment@v2
         with:
           body: |
