@@ -120,6 +120,17 @@ SwitchFields.vendor_overrides = {
   [0x1189] = { -- LEDVANCE_MANUFACTURER_ID
     [0x0891] = { target_profile = "switch-binary", initial_profile = "light-binary" },
   },
+  [0x1522] = { -- ZIMI_MANUFACTURER_ID
+    [0x1011] = { needs_zimi_subdriver = true }, -- Smarter Power Point
+    [0x1012] = { needs_zimi_subdriver = true }, -- Smarter Power Point, Black
+    [0x1041] = { needs_zimi_subdriver = true }, -- Smarter Switch 1 Button
+    [0x1042] = { needs_zimi_subdriver = true }, -- Smarter Switch 2 Button
+    [0x1044] = { needs_zimi_subdriver = true }, -- Smarter Switch 4 Button
+    [0x1046] = { needs_zimi_subdriver = true }, -- Smarter Switch 6 Button
+    [0x1111] = { needs_zimi_subdriver = true }, -- Smarter Power Point Accessibility
+    [0x1112] = { needs_zimi_subdriver = true }, -- Smarter Power Point Accessibility, Black
+    [0x1143] = { needs_zimi_subdriver = true }, -- Smarter Switch 3 Button Accessibility
+  },
   [0x1285] = { -- HAGER_MANUFACTURER_ID
     [0x0005] = { needs_hager_subdriver = true }, -- Hager HBnet 1g switch
     [0x0006] = { needs_hager_subdriver = true }, -- Hager HBnet 2g switch

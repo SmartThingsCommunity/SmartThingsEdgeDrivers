@@ -193,6 +193,12 @@ function utils.find_default_endpoint(device)
     return device.MATTER_DEFAULT_ENDPOINT
   end
 
+  -- Zimi devices set up by sub_drivers/zimi: the lowest output or button endpoint is the main device
+  if utils.get_product_override_field(device, "needs_zimi_subdriver") then
+    local zimi_main_ep = require("sub_drivers.zimi.zimi_utils.device_configuration").main_endpoint(device)
+    if zimi_main_ep then return zimi_main_ep end
+  end
+
   local get_first_non_zero_endpoint = function(endpoints)
     table.sort(endpoints)
     for _,ep in ipairs(endpoints) do
