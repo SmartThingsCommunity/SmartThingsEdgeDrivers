@@ -51,18 +51,19 @@ local function expect_sync_device_state(device)
   test.socket.zigbee:__expect_send({ device.id, DoorLock.server.commands.GetPINCode(device, 0) })
 end
 
--- Helper: expect the reads sent by the refresh that init injects. A device with lockCredentials also reads its
--- PIN length limits; every device reads NumberOfPINUsersSupported while its capacity is unknown (a device without
--- lockCodes reads it to detect re-profiling).
-local function expect_refresh(device, with_credentials)
-  test.socket.zigbee:__expect_send({ device.id, PowerConfiguration.attributes.BatteryPercentageRemaining:read(device) })
-  test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.LockState:read(device) })
-  test.socket.zigbee:__expect_send({ device.id, Alarms.attributes.AlarmCount:read(device) })
-  if with_credentials then
-    test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.MaxPINCodeLength:read(device) })
-    test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.MinPINCodeLength:read(device) })
-  end
+-- Helper: init reads the lock's capacity (NumberOfPINUsersSupported) only while it has not been reported.
+local function expect_capacity_read(device)
   test.socket.zigbee:__expect_send({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:read(device) })
+end
+
+-- Helper: the lock reports how many PIN users it supports.
+local function report_pin_users_supported(device, count)
+  test.socket.zigbee:__queue_receive({ device.id, DoorLock.attributes.NumberOfPINUsersSupported:build_test_attr_report(device, count) })
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockCredentials.pinUsersSupported(count, { visibility = { displayed = false } })))
+  test.socket.capability:__expect_send(device:generate_test_message("main",
+    capabilities.lockUsers.totalUsersSupported(count, { visibility = { displayed = false } })))
+  test.wait_for_events()
 end
 
 -- Helper: expect the messages produced by the legacy reload_all_codes path after
@@ -114,14 +115,45 @@ end
 -- ============================================================================
 
 test.register_coroutine_test(
-  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and leaves the refresh to init",
+  "added: TYPED device with lockCodes emits migrated event, persists SLGA_MIGRATED, and injects refresh",
   function()
+    test.timer.__create_and_queue_test_time_advance_timer(15, "oneshot")
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
+
+    -- Migrated event is emitted before the injected refresh
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
-    -- no refresh: the device is now migrated, so the init that follows added injects it
+    -- inject_capability_command calls the refresh handler inline
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.LockState:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      Alarms.attributes.AlarmCount:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.MaxPINCodeLength:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.MinPINCodeLength:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_typed),
+    })
+    test.wait_for_events()
+    -- the refresh handler delays the sync by 15 seconds
+    test.mock_time.advance_time(15)
+    expect_sync_device_state(mock_device_typed)
     test.wait_for_events()
 
     assert(
@@ -226,7 +258,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
-    expect_refresh(mock_device_base, true)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
 
     test.mock_time.advance_time(15)
@@ -407,9 +439,9 @@ test.register_coroutine_test(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } }))
     )
-    expect_refresh(mock_device_base, true)
+    expect_capacity_read(mock_device_base)
     test.wait_for_events()
-    -- the refresh delays the sync so the number of supported users can be read first
+    -- the sync is delayed so the number of supported users can be read first
     test.mock_time.advance_time(15)
     expect_sync_device_state(mock_device_base)
     test.wait_for_events()
@@ -430,7 +462,28 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(
       mock_device_base:generate_test_message("main",
         capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
-    expect_refresh(mock_device_base, true)
+    expect_capacity_read(mock_device_base)
+    test.wait_for_events()
+    mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
+  end,
+  { test_init = make_test_init(mock_device_base) }
+)
+
+test.register_coroutine_test(
+  "init: migrated device whose capacity has been reported does not read it again",
+  function()
+    mock_device_base:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
+    mock_device_base:set_field(constants.SYNC.CODES_SYNCED, constants.SYNC.CODES_SYNC_VERSION, { persist = true })
+    report_pin_users_supported(mock_device_base, 30)
+
+    test.socket.device_lifecycle:__queue_receive({ mock_device_base.id, "init" })
+    test.socket.capability:__expect_send(
+      mock_device_base:generate_test_message("main",
+        capabilities.lockCodes.migrated(true, { visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(
+      mock_device_base:generate_test_message("main",
+        capabilities.lockCredentials.supportedCredentials({ "pin" }, { visibility = { displayed = false } })))
+    -- no NumberOfPINUsersSupported read
     test.wait_for_events()
     mock_device_base:set_field(constants.SYNC.CODES_SYNCED, nil, { persist = true })
   end,
@@ -449,15 +502,18 @@ test.register_coroutine_test(
 )
 
 test.register_coroutine_test(
-  "init: SLGA_MIGRATED device without lockCodes refreshes, reading NumberOfPINUsersSupported to detect re-profiling",
+  "init: SLGA_MIGRATED device without lockCodes sends NumberOfPINUsersSupported read to detect re-profiling",
   function()
     -- Pre-seed SLGA_MIGRATED=true so legacy-handlers is bypassed and the main driver's
-    -- init fires.  lock-battery has no lockCodes, so the refresh reads NumberOfPINUsersSupported
-    -- to detect whether the device should be re-profiled.
+    -- init fires.  lock-battery has no lockCodes, so the elseif branch executes and
+    -- reads NumberOfPINUsersSupported to detect whether the device should be re-profiled.
     mock_device_battery:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, { persist = true })
 
     test.socket.device_lifecycle:__queue_receive({ mock_device_battery.id, "init" })
-    expect_refresh(mock_device_battery, false)
+    test.socket.zigbee:__expect_send({
+      mock_device_battery.id,
+      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_battery),
+    })
     test.wait_for_events()
   end,
   { test_init = make_test_init(mock_device_battery) }
@@ -470,11 +526,43 @@ test.register_coroutine_test(
 test.register_coroutine_test(
   "driver_switched: device with lockCodes and migrated=true persists SLGA_MIGRATED and updates metadata",
   function()
+    test.timer.__create_and_queue_test_time_advance_timer(15, "oneshot")
     test.socket.device_lifecycle:__queue_receive({ mock_device_typed.id, "added" })
+
+    -- Migrated event is emitted before the injected refresh
     test.socket.capability:__expect_send(
       mock_device_typed:generate_test_message("main",
         capabilities.lockCodes.migrated(true, { visibility = { displayed = false } }))
     )
+    -- inject_capability_command calls the refresh handler inline
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      PowerConfiguration.attributes.BatteryPercentageRemaining:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.LockState:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      Alarms.attributes.AlarmCount:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.MaxPINCodeLength:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.MinPINCodeLength:read(mock_device_typed),
+    })
+    test.socket.zigbee:__expect_send({
+      mock_device_typed.id,
+      DoorLock.attributes.NumberOfPINUsersSupported:read(mock_device_typed),
+    })
+    test.wait_for_events()
+    -- the refresh handler delays the sync by 15 seconds
+    test.mock_time.advance_time(15)
+    expect_sync_device_state(mock_device_typed)
     test.wait_for_events()
 
     -- driverSwitched occurs after added, so migrated=true is already set in the capability state cache

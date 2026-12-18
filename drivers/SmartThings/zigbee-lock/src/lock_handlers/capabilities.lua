@@ -278,8 +278,7 @@ function CapabilityHandlers.refresh(driver, device, cmd)
     if (device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.minPinCodeLen.NAME) == nil) then
       device:send(clusters.DoorLock.attributes.MinPINCodeLength:read(device))
     end
-    if (device:get_latest_state("main", capabilities.lockCredentials.ID, capabilities.lockCredentials.pinUsersSupported.NAME) == nil) or
-       (device:get_latest_state("main", capabilities.lockUsers.ID, capabilities.lockUsers.totalUsersSupported.NAME) == nil) then
+    if lock_utils.capacity_unknown(device) then
       device:send(clusters.DoorLock.attributes.NumberOfPINUsersSupported:read(device))
     end
 

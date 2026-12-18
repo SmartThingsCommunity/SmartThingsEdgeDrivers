@@ -24,8 +24,7 @@ local capability_handlers = require "lock_handlers.capabilities"
 local LockLifecycle = {}
 
 function LockLifecycle.device_added(driver, device)
-  local migrate_now = device:supports_capability(capabilities.lockCodes) and device._provisioning_state == "TYPED"
-  if migrate_now then
+  if device:supports_capability(capabilities.lockCodes) and device._provisioning_state == "TYPED" then
     -- set the migrated field to true so new devices use lockCredentials/lockUsers from the start.
     -- auto-migration is only run for typed devices, as provisioned devices have already been onboarded,
     -- and should be migrated manually by the user.
@@ -35,15 +34,12 @@ function LockLifecycle.device_added(driver, device)
   if device:supports_capability(capabilities.tamperAlert) then
     device:emit_event(capabilities.tamperAlert.tamper.clear())
   end
-  if not migrate_now then
-    -- set initial state. A device migrated above gets it from the refresh in init, which follows added;
-    -- any other device may be initialised by the legacy-handlers init, which does not refresh.
-    driver:inject_capability_command(device, {
-      capability = capabilities.refresh.ID,
-      command = capabilities.refresh.commands.refresh.NAME,
-      args = {}
-    })
-  end
+  -- set initial state
+  driver:inject_capability_command(device, {
+    capability = capabilities.refresh.ID,
+    command = capabilities.refresh.commands.refresh.NAME,
+    args = {}
+  })
 end
 
 function LockLifecycle.init(driver, device)
@@ -66,12 +62,14 @@ function LockLifecycle.init(driver, device)
     device:emit_event(capabilities.tamperAlert.tamper.clear())
   end
 
-  -- read any missing lock capacity and ensure our user/credential state is accurate to the current device state.
-  driver:inject_capability_command(device, {
-    capability = capabilities.refresh.ID,
-    command = capabilities.refresh.commands.refresh.NAME,
-    args = {}
-  })
+  -- read the lock's capacity if it has never been reported, so the user/credential tables know their limits.
+  if device:supports_capability(capabilities.lockCredentials) and lock_utils.capacity_unknown(device) then
+    device:send(UserCode:UsersNumberGet({}))
+  end
+
+  -- ensure our user/credential state is accurate to the current device state.
+  -- the delay allows the number of supported users to be read first.
+  device.thread:call_with_delay(15, function() lock_utils.sync_device_state(device) end)
 end
 
 function LockLifecycle.driver_switched(driver, device)

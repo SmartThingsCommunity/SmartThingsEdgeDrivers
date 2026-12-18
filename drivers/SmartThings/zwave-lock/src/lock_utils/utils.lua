@@ -9,6 +9,15 @@ local UserCode = (require "st.zwave.CommandClass.UserCode")({ version = 1 })
 
 local lock_utils = {}
 
+-- [[ LOCK CAPACITY ]] --
+
+-- Return true if the lock has not reported how many users/PINs it supports, so its capacity should be read.
+function lock_utils.capacity_unknown(device)
+  local credentials, users = capabilities.lockCredentials, capabilities.lockUsers
+  return device:get_latest_state("main", credentials.ID, credentials.pinUsersSupported.NAME) == nil or
+    device:get_latest_state("main", users.ID, users.totalUsersSupported.NAME) == nil
+end
+
 -- [[ BUSY STATE MANAGEMENT ]] --
 
 -- Check if we are currently busy performing a task, or at least 10 seconds have passed since the busy state was last set.

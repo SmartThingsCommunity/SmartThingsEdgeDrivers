@@ -1,10 +1,20 @@
 -- Copyright 2026 SmartThings, Inc.
 -- Licensed under the Apache License, Version 2.0
 
+local capabilities = require "st.capabilities"
 local tables = require "lock_utils.tables"
 local consts = require "lock_utils.constants"
 
 local lock_utils = {}
+
+-- [[ LOCK CAPACITY ]] --
+
+-- Return true if the lock has not reported how many users/PINs it supports, so its capacity should be read.
+function lock_utils.capacity_unknown(device)
+  local credentials, users = capabilities.lockCredentials, capabilities.lockUsers
+  return device:get_latest_state("main", credentials.ID, credentials.pinUsersSupported.NAME) == nil or
+    device:get_latest_state("main", users.ID, users.totalUsersSupported.NAME) == nil
+end
 
 -- [[ BUSY STATE MANAGEMENT ]] --
 
