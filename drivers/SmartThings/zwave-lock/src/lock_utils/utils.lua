@@ -13,9 +13,7 @@ local lock_utils = {}
 
 -- Return true if the lock has not reported how many users/PINs it supports, so its capacity should be read.
 function lock_utils.capacity_unknown(device)
-  local credentials, users = capabilities.lockCredentials, capabilities.lockUsers
-  return device:get_latest_state("main", credentials.ID, credentials.pinUsersSupported.NAME) == nil or
-    device:get_latest_state("main", users.ID, users.totalUsersSupported.NAME) == nil
+  return tables.get_max_entries(device, "users") == nil or tables.get_max_entries(device, "credentials") == nil
 end
 
 -- [[ BUSY STATE MANAGEMENT ]] --
