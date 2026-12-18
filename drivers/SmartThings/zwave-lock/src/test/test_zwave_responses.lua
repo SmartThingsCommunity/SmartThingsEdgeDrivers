@@ -265,6 +265,15 @@ test.register_coroutine_test(
   "user_code_report: sync on a Yale reads the programming code slot when it completes",
   function()
     yale_mock_device:set_field(constants.DRIVER_STATE.SLGA_MIGRATED, true, {})
+
+    -- the lock reports 20 user slots, so the sync ends at slot 20
+    test.socket.zwave:__queue_receive({ yale_mock_device.id, UserCode:UsersNumberReport({ supported_users = 20 }) })
+    test.socket.capability:__expect_send(yale_mock_device:generate_test_message("main",
+      capabilities.lockUsers.totalUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
+    test.socket.capability:__expect_send(yale_mock_device:generate_test_message("main",
+      capabilities.lockCredentials.pinUsersSupported(20, { state_change = true, visibility = { displayed = false } })))
+    test.wait_for_events()
+
     yale_mock_device:set_field(constants.DRIVER_STATE.BUSY, os.time(), {})
     yale_mock_device:set_field(constants.DRIVER_STATE.COMMAND_IN_PROGRESS, constants.SYNC.CODES_FROM_LOCK, {})
     yale_mock_device:set_field(constants.SYNC.CODE_INDEX, 20, {})
