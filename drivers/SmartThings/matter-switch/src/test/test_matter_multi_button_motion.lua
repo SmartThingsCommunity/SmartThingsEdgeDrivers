@@ -10,9 +10,20 @@ local dkjson = require "dkjson"
 local clusters = require "st.matter.generated.zap_clusters"
 local button_attr = capabilities.button.button
 
+local expected_optional_component_capabilities = {
+  {"main", {"motionSensor"}},
+  {"button2", {"button"}},
+  {"button3", {"button"}},
+  {"button4", {"button"}},
+  {"button5", {"button"}},
+  {"button6", {"button"}},
+}
+
 local mock_device = test.mock_device.build_test_matter_device(
   {
-    profile = t_utils.get_profile_definition("6-button-motion.yml"), -- on a real device we would switch to this, rather than fingerprint to it
+    profile = t_utils.get_profile_definition( -- on a real device we would switch to this, rather than fingerprint to it
+      "button-modular.yml", { enabled_optional_capabilities = expected_optional_component_capabilities }
+    ),
     manufacturer_info = {vendor_id = 0x0000, product_id = 0x0000},
     matter_version = {hardware = 1, software = 1},
       endpoints = {
@@ -150,7 +161,7 @@ local function test_init()
   test.socket.device_lifecycle:__queue_receive({ mock_device.id, "init" })
 
   --doConfigure sets the provisioning state to provisioned
-  mock_device:expect_metadata_update({ profile = "6-button-motion" })
+  mock_device:expect_metadata_update({ profile = "button-modular", optional_component_capabilities = expected_optional_component_capabilities })
   mock_device:expect_metadata_update({ provisioning_state = "PROVISIONED" })
   expect_configure_buttons()
   test.socket.device_lifecycle:__queue_receive({ mock_device.id, "doConfigure" })
@@ -184,7 +195,7 @@ test.register_message_test(
   }
 },
 {
-   min_api_version = 15
+   min_api_version = 21
 }
 )
 
@@ -217,7 +228,7 @@ test.register_message_test(
   }
 },
 {
-  min_api_version = 15
+  min_api_version = 21
 }
 )
 
@@ -242,7 +253,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device:generate_test_message("button2", button_attr.held({state_change = true})))
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -267,7 +278,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device:generate_test_message("button3", button_attr.pushed({state_change = true})))
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -291,7 +302,7 @@ test.register_coroutine_test(
     })
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -331,7 +342,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device:generate_test_message("button6", button_attr.double({state_change = true})))
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -359,7 +370,7 @@ test.register_coroutine_test(
     })
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -378,7 +389,7 @@ test.register_coroutine_test(
     test.socket.capability:__expect_send(mock_device:generate_test_message("main", capabilities.motionSensor.motion.inactive()))
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -406,7 +417,7 @@ test.register_coroutine_test(
     })
   end,
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -444,7 +455,7 @@ test.register_message_test(
   }
 },
 {
-   min_api_version = 15
+   min_api_version = 21
 }
 )
 
@@ -483,7 +494,7 @@ test.register_message_test(
   },
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -531,7 +542,7 @@ test.register_message_test(
   },
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -555,7 +566,7 @@ test.register_message_test(
     },
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -579,7 +590,7 @@ test.register_message_test(
     },
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -603,7 +614,7 @@ test.register_message_test(
     },
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 
@@ -643,7 +654,7 @@ test.register_message_test(
 
 },
 {
-   min_api_version = 15
+   min_api_version = 21
 }
 )
 
@@ -683,7 +694,7 @@ test.register_message_test(
 
 },
 {
-   min_api_version = 15
+   min_api_version = 21
 }
 )
 
@@ -707,7 +718,7 @@ test.register_message_test(
       },
     },
     {
-       min_api_version = 15
+       min_api_version = 21
     }
 )
 
@@ -751,7 +762,7 @@ test.register_message_test(
   -- no double event
 },
 {
-   min_api_version = 15
+   min_api_version = 21
 }
 )
 
@@ -809,7 +820,7 @@ test.register_message_test(
     }
   },
   {
-     min_api_version = 15
+     min_api_version = 21
   }
 )
 -- run the tests
