@@ -4387,6 +4387,12 @@ matterManufacturer:
     vendorId: 0x128F
     productId: 0x80A1
     deviceProfileName: light-color-level
+#BroadLink
+  - id: "5157/44939"
+    deviceLabel: BroadLink - Universal Remote
+    vendorId: 0x1425
+    productId: 0xAF8B
+    deviceProfileName: matter-bridge
 
 
 matterGeneric:
