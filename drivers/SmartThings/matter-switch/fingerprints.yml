@@ -1023,6 +1023,11 @@ matterManufacturer:
     vendorId: 0x1387
     productId: 0x1880
     deviceProfileName: light-color-level
+  - id: "4999/4880"
+    deviceLabel: Govee Ceiling Fan with Lights(52 inch)
+    vendorId: 0x1387
+    productId: 0x1310
+    deviceProfileName: fan-modular
 # Hager
   - id: "4741/8"
     deviceLabel: Hager matter 2 buttons (battery)
