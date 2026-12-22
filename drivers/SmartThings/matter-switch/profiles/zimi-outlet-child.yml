@@ -1,0 +1,60 @@
+name: zimi-outlet-child
+components:
+- id: main
+  capabilities:
+  - id: switch
+    version: 1
+  - id: powerMeter
+    version: 1
+  - id: energyMeter
+    version: 1
+  - id: powerConsumptionReport
+    version: 1
+  - id: momentary
+    version: 1
+  - id: refresh
+    version: 1
+  categories:
+  - name: SmartPlug
+preferences:
+  - name: autoOffTime
+    title: "Auto-Off"
+    description: "Turns the socket off automatically after it has been on for this long."
+    required: false
+    preferenceType: enumeration
+    definition:
+      options:
+        0: "Off"
+        30: "30 seconds"
+        60: "1 minute"
+        120: "2 minutes"
+        300: "5 minutes"
+        600: "10 minutes"
+        900: "15 minutes"
+        1800: "30 minutes"
+        3600: "1 hour"
+        7200: "2 hours"
+        14400: "4 hours"
+        28800: "8 hours"
+        43200: "12 hours"
+        86400: "24 hours"
+      default: 0
+  - name: powerLock
+    title: "Power Lock"
+    description: "Prevent power use at the switch: the button can't turn the socket on, but can still turn it off. The app, automations and schedules can still turn it on."
+    required: false
+    preferenceType: boolean
+    definition:
+      default: false
+  - name: startUpOnOff
+    title: "Power-On Behaviour"
+    description: "What the socket does when power is restored."
+    required: false
+    preferenceType: enumeration
+    definition:
+      options:
+        0: "Off"
+        1: "On"
+        2: "Toggle"
+        255: "Last State"
+      default: 255

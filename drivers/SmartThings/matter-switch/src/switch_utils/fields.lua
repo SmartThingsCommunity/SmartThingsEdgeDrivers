@@ -147,6 +147,17 @@ SwitchFields.vendor_overrides = {
     [0x1098] = { is_third_reality_garage_door = true },
     [0x1388] = { is_third_reality_mk1 = true},
   },
+  [0x1522] = { -- ZIMI_MANUFACTURER_ID
+    [0x1011] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-outlet" }, -- Smarter Power Point
+    [0x1012] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-outlet" }, -- Smarter Power Point, Black
+    [0x1041] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-switch" }, -- Smarter Switch 1 Button
+    [0x1042] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-switch" }, -- Smarter Switch 2 Button
+    [0x1044] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-switch" }, -- Smarter Switch 4 Button
+    [0x1046] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-switch" }, -- Smarter Switch 6 Button
+    [0x1111] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-outlet" }, -- Smarter Power Point Accessibility
+    [0x1112] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-outlet" }, -- Smarter Power Point Accessibility, Black
+    [0x1143] = { needs_zimi_subdriver = true, metered_output_profile = "zimi-switch" }, -- Smarter Switch 3 Button Accessibility
+  },
 }
 
 --- A one-to-many table of VID + PIDs, indicating devices that require the "Switch"
