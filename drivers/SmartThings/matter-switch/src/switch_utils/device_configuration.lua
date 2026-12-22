@@ -96,6 +96,12 @@ function SwitchDeviceConfiguration.assign_profile_for_onoff_ep(device, server_on
     generic_profile = generic_profile or "plug-binary"
     -- profiles like 'light-binary' and 'plug-binary' should drop the '-binary' and become 'light-power', 'plug-energy-powerConsumption', etc.
     generic_profile = string.gsub(generic_profile, "-binary", "") .. static_electrical_tags
+
+    -- some products have their own profiles for metered outputs, one for the main device and one for children
+    local metered_output_profile = switch_utils.get_product_override_field(device, "metered_output_profile")
+    if metered_output_profile then
+      return metered_output_profile .. (is_child_device and "-child" or "-parent")
+    end
   end
 
   if is_child_device and generic_profile == switch_utils.get_product_override_field(device, "initial_profile") then
@@ -141,6 +147,9 @@ function ButtonDeviceConfiguration.update_button_profile(device, default_endpoin
   end
   if switch_utils.get_product_override_field(device, "is_ikea_dual_button") then
     profile_name = "ikea-2-button-battery"
+  end
+  if switch_utils.get_product_override_field(device, "needs_zimi_subdriver") then
+    profile_name = "zimi-" .. profile_name -- the same components, plus the device settings
   end
   return profile_name
 end

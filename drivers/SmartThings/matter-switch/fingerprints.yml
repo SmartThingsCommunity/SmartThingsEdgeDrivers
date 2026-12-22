@@ -4272,6 +4272,51 @@ matterManufacturer:
     vendorId: 0x1522
     productId: 0x0003
     deviceProfileName: matter-bridge
+  - id: "5410/4113"
+    deviceLabel: Zimi Smarter Power Point
+    vendorId: 0x1522
+    productId: 0x1011
+    deviceProfileName: zimi-outlet-parent
+  - id: "5410/4114"
+    deviceLabel: Zimi Smarter Power Point, Black
+    vendorId: 0x1522
+    productId: 0x1012
+    deviceProfileName: zimi-outlet-parent
+  - id: "5410/4161"
+    deviceLabel: Zimi Smarter Switch 1 Button
+    vendorId: 0x1522
+    productId: 0x1041
+    deviceProfileName: zimi-switch-parent
+  - id: "5410/4162"
+    deviceLabel: Zimi Smarter Switch 2 Button
+    vendorId: 0x1522
+    productId: 0x1042
+    deviceProfileName: zimi-switch-parent
+  - id: "5410/4164"
+    deviceLabel: Zimi Smarter Switch 4 Button
+    vendorId: 0x1522
+    productId: 0x1044
+    deviceProfileName: zimi-switch-parent
+  - id: "5410/4166"
+    deviceLabel: Zimi Smarter Switch 6 Button
+    vendorId: 0x1522
+    productId: 0x1046
+    deviceProfileName: zimi-switch-parent
+  - id: "5410/4369"
+    deviceLabel: Zimi Smarter Power Point Accessibility
+    vendorId: 0x1522
+    productId: 0x1111
+    deviceProfileName: zimi-outlet-parent
+  - id: "5410/4370"
+    deviceLabel: Zimi Smarter Power Point Accessibility, Black
+    vendorId: 0x1522
+    productId: 0x1112
+    deviceProfileName: zimi-outlet-parent
+  - id: "5410/4419"
+    deviceLabel: Zimi Smarter Switch 3 Button Accessibility
+    vendorId: 0x1522
+    productId: 0x1143
+    deviceProfileName: zimi-switch-parent
 #TUO
   - id: "5150/1"
     deviceLabel: "TUO Smart Button"
