@@ -1,4 +1,24 @@
 zigbeeManufacturer:
+  - id: "Copeland/1F76U-22Z2W"
+    deviceLabel: Sensi Lite Smart Thermostat Zigbee
+    manufacturer: Copeland
+    model: 1F76U-22Z2W
+    deviceProfileName: thermostat-sensi-st25z
+  - id: "Copeland/1F76U-22Z2B"
+    deviceLabel: Sensi Lite Smart Thermostat Zigbee
+    manufacturer: Copeland
+    model: 1F76U-22Z2B
+    deviceProfileName: thermostat-sensi-st25z
+  - id: "Copeland/ST25ZW"
+    deviceLabel: Sensi Lite Smart Thermostat Zigbee
+    manufacturer: Copeland
+    model: ST25ZW
+    deviceProfileName: thermostat-sensi-st25z
+  - id: "Copeland/ST25ZB"
+    deviceLabel: Sensi Lite Smart Thermostat Zigbee
+    manufacturer: Copeland
+    model: ST25ZB
+    deviceProfileName: thermostat-sensi-st25z
   - id: "SONOFF/TRV-ZBT"
     deviceLabel: SONOFF TRV-ZBT
     manufacturer: SONOFF

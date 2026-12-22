@@ -18,5 +18,6 @@ local sub_drivers = {
    lazy_load_if_possible("aqara"),
    lazy_load_if_possible("wallhero"),
    lazy_load_if_possible("sonoff.tp_wgzba"),
+   lazy_load_if_possible("thermostat-sensi-st25z"),
 }
 return sub_drivers
