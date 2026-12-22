@@ -22,8 +22,17 @@ local aqara_parent_ep = 4
 local aqara_child1_ep = 1
 local aqara_child2_ep = 2
 
+local expected_optional_component_capabilities = {
+  {"main", {}},
+  {"button2", {"button"}},
+  {"button3", {"button"}},
+  {"button4", {"button"}},
+}
+
 local aqara_mock_device = test.mock_device.build_test_matter_device({
-  profile = t_utils.get_profile_definition("4-button.yml"),
+  profile = t_utils.get_profile_definition(
+    "button-modular.yml", { enabled_optional_capabilities = expected_optional_component_capabilities }
+  ),
   manufacturer_info = {vendor_id = 0x115F, product_id = 0x1009, product_name = "Aqara Light Switch H2"},
   matter_version = {hardware = 1, software = 1},
   label = "Aqara Light Switch",
@@ -180,7 +189,10 @@ local function test_init()
   test.socket.matter:__expect_send({aqara_mock_device.id, subscribe_request})
   test.socket.device_lifecycle:__queue_receive({ aqara_mock_device.id, "doConfigure" })
   configure_buttons()
-  aqara_mock_device:expect_metadata_update({ profile = "4-button" })
+  aqara_mock_device:expect_metadata_update({
+    profile = "button-modular",
+    optional_component_capabilities = expected_optional_component_capabilities
+  })
   aqara_mock_device:expect_metadata_update({ provisioning_state = "PROVISIONED" })
 
   for _, child in pairs(aqara_mock_children) do
@@ -203,7 +215,11 @@ local function test_init()
     parent_assigned_child_key = string.format("%d", aqara_child2_ep)
   })
 
-  test.socket.device_lifecycle:__queue_receive(aqara_mock_device:generate_info_changed({profile = t_utils.get_profile_definition("4-button.yml")}))
+  test.socket.device_lifecycle:__queue_receive(aqara_mock_device:generate_info_changed({
+    profile = t_utils.get_profile_definition(
+      "button-modular.yml", { enabled_optional_capabilities = expected_optional_component_capabilities }
+    )
+  }))
 end
 
 
@@ -258,7 +274,7 @@ test.register_coroutine_test(
       )
     end,
     {
-       min_api_version = 15
+       min_api_version = 21
     }
 )
 
@@ -338,7 +354,7 @@ test.register_coroutine_test(
       )
     end,
     {
-       min_api_version = 15
+       min_api_version = 21
     }
 )
 
