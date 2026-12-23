@@ -21,6 +21,8 @@ local carbonMonoxideMeasurement = capabilities.carbonMonoxideMeasurement
 local tamperAlert = capabilities.tamperAlert
 
 local ALARM_COMMAND = "alarmCommand"
+local SMOKE_CLEAR_TIMER = "smokeClearTimer"
+local CARBON_MONOXIDE_CLEAR_TIMER = "carbonMonoxideClearTimer"
 local DEFAULT_MAX_WARNING_DURATION = 0x00F0
 local CarbonMonoxideEndpoint = 0x2E
 local SmokeAlarmEndpoint = 0x23
@@ -63,27 +65,37 @@ local function device_init(driver, device)
   end
 end
 
+-- Emit a clear event after a delay, unless a newer zone status of the same sensor replaces it.
+-- The timer is not cancelled, because cancel_timer cannot stop a callback that is already queued on the device thread.
+local function emit_delayed_clear(device, timer_field, clear_event)
+  local clear_timer
+  clear_timer = device.thread:call_with_delay(6, function ()
+    if device:get_field(timer_field) == clear_timer then
+      device:emit_event(clear_event)
+    end
+  end)
+  device:set_field(timer_field, clear_timer)
+end
+
 local function generate_event_from_zone_status(driver, device, zone_status, zigbee_message)
   local endpoint = zigbee_message.address_header.src_endpoint.value
   if endpoint == SmokeAlarmEndpoint then
+    device:set_field(SMOKE_CLEAR_TIMER, nil)
     if zone_status:is_test_set() then
         device:emit_event(smokeDetector.smoke.tested())
     elseif zone_status:is_alarm1_set() then
       device:emit_event(smokeDetector.smoke.detected())
     else
-      device.thread:call_with_delay(6, function ()
-        device:emit_event(smokeDetector.smoke.clear())
-      end)
+      emit_delayed_clear(device, SMOKE_CLEAR_TIMER, smokeDetector.smoke.clear())
     end
   elseif endpoint == CarbonMonoxideEndpoint then
+    device:set_field(CARBON_MONOXIDE_CLEAR_TIMER, nil)
     if zone_status:is_test_set() then
       device:emit_event(carbonMonoxide.carbonMonoxide.tested())
     elseif zone_status:is_alarm1_set() then
       device:emit_event(carbonMonoxide.carbonMonoxide.detected())
     else
-      device.thread:call_with_delay(6, function ()
-        device:emit_event(carbonMonoxide.carbonMonoxide.clear())
-      end)
+      emit_delayed_clear(device, CARBON_MONOXIDE_CLEAR_TIMER, carbonMonoxide.carbonMonoxide.clear())
     end
   end
   if zone_status:is_tamper_set() then
