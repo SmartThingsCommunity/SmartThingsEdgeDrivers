@@ -23,6 +23,7 @@ local alarm = capabilities.alarm
 
 local ALARM_COMMAND = "alarmCommand"
 local ALARM_DURATION = "warningDuration"
+local SIREN_STOP_TIMER = "sirenStopTimer"
 local SIREN_FIXED_ENDIAN_SW_VERSION = "010903"
 
 local DEFAULT_MAX_WARNING_DURATION = 0x00F0
@@ -290,6 +291,10 @@ local function siren_alarm_siren_handler(driver, device, command)
 
   -- delay is needed to allow st automations get updated fields when mode, volume, voice is set sequentially
   device.thread:call_with_delay(1, function()
+    -- the siren was switched off in the meantime
+    if device:get_field(ALARM_COMMAND) ~= alarm_command.SIREN then
+      return
+    end
     local sirenVoice_msg = device:get_latest_state("SirenVoice", capabilities.mode.ID, capabilities.mode.mode.NAME)
     local sirenVolume_msg = device:get_latest_state("SirenVolume", capabilities.mode.ID, capabilities.mode.mode.NAME)
     send_siren_command(device,sirenVoice_msg == nil and WarningMode.BURGLAR or SIREN_VOICE_MAP[sirenVoice_msg] , sirenVolume_msg == nil and IaswdLevel.VERY_HIGH_LEVEL or VOLUME_MAP[sirenVolume_msg])
@@ -297,11 +302,14 @@ local function siren_alarm_siren_handler(driver, device, command)
 
   local warningDurationDelay = get_warning_duration(device)
 
-  device.thread:call_with_delay(warningDurationDelay, function() -- Send command to switch from siren to off in the app when the siren is done
-    if(device:get_field(ALARM_COMMAND) == alarm_command.SIREN) then
+  local stop_timer
+  stop_timer = device.thread:call_with_delay(warningDurationDelay, function() -- Send command to switch from siren to off in the app when the siren is done
+    -- The timer of an older siren command must not stop a newer alarm
+    if(device:get_field(ALARM_COMMAND) == alarm_command.SIREN and device:get_field(SIREN_STOP_TIMER) == stop_timer) then
       siren_switch_off_handler(driver, device, command)
     end
   end)
+  device:set_field(SIREN_STOP_TIMER, stop_timer)
 end
 
 local function send_squawk_command(device, squawk_mode, squawk_siren_level)

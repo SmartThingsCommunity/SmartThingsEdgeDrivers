@@ -309,4 +309,50 @@ test.register_message_test(
   }
 )
 
+test.register_coroutine_test(
+  "The timer of an older siren command should not stop a newer alarm",
+  function()
+    local warning_duration = 30
+    mock_device.preferences.warningDuration = warning_duration
+    local sirenVolume_msg = tonumber(mock_device.preferences.sirenVolume) or IaswdLevel.VERY_HIGH_LEVEL
+
+    test.timer.__create_and_queue_test_time_advance_timer(warning_duration, "oneshot")
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = "alarm", component = "main", command = "siren", args = {} }
+    })
+    send_startWarning(mock_device, WarningMode.BURGLAR, sirenVolume_msg, warning_duration, Strobe.NO_STROBE, IaswdLevel.LOW_LEVEL)
+    test.wait_for_events()
+
+    test.mock_time.advance_time(10)
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = "alarm", component = "main", command = "off", args = {} }
+    })
+    send_startWarning(mock_device, WarningMode.STOP, IaswdLevel.LOW_LEVEL, DEFAULT_MAX_WARNING_DURATION, Strobe.NO_STROBE, IaswdLevel.LOW_LEVEL)
+    test.wait_for_events()
+
+    test.mock_time.advance_time(10)
+    test.timer.__create_and_queue_test_time_advance_timer(warning_duration, "oneshot")
+    test.socket.capability:__queue_receive({
+      mock_device.id,
+      { capability = "alarm", component = "main", command = "siren", args = {} }
+    })
+    send_startWarning(mock_device, WarningMode.BURGLAR, sirenVolume_msg, warning_duration, Strobe.NO_STROBE, IaswdLevel.LOW_LEVEL)
+    test.wait_for_events()
+
+    -- The timer of the first command is due now, 10 seconds into the second alarm
+    test.mock_time.advance_time(10)
+    test.wait_for_events()
+
+    test.mock_time.advance_time(20)
+    send_startWarning(mock_device, WarningMode.STOP, IaswdLevel.LOW_LEVEL, DEFAULT_MAX_WARNING_DURATION, Strobe.NO_STROBE, IaswdLevel.LOW_LEVEL)
+    test.wait_for_events()
+    mock_device.preferences.warningDuration = nil
+  end,
+  {
+     min_api_version = 19
+  }
+)
+
 test.run_registered_tests()
