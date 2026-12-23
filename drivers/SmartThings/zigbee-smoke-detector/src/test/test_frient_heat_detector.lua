@@ -647,4 +647,33 @@ test.register_coroutine_test(
         }
 )
 
+test.register_coroutine_test(
+        "A pending clear should not hide a new heat alarm",
+        function()
+            test.timer.__create_and_queue_test_time_advance_timer(6, "oneshot")
+            test.socket.zigbee:__queue_receive({
+                mock_device.id,
+                IASZone.client.commands.ZoneStatusChangeNotification.build_test_rx(mock_device, 0x0000, 0x00)
+            })
+            test.wait_for_events()
+
+            test.mock_time.advance_time(2)
+            test.socket.zigbee:__queue_receive({
+                mock_device.id,
+                IASZone.client.commands.ZoneStatusChangeNotification.build_test_rx(mock_device, 0x0001, 0x00)
+            })
+            test.socket.capability:__expect_send(
+                    mock_device:generate_test_message("main", capabilities.temperatureAlarm.temperatureAlarm.heat())
+            )
+            test.wait_for_events()
+
+            -- The first clear is due now, but the detector is in alarm
+            test.mock_time.advance_time(4)
+            test.wait_for_events()
+        end,
+        {
+           min_api_version = 14
+        }
+)
+
 test.run_registered_tests()

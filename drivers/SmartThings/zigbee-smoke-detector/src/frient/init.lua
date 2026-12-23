@@ -18,6 +18,7 @@ local IASZone = zcl_clusters.IASZone
 local TemperatureMeasurement = zcl_clusters.TemperatureMeasurement
 
 local ALARM_COMMAND = "alarmCommand"
+local CLEAR_TIMER = "clearTimer"
 local ALARM_LAST_DURATION = "Custom_Alarm_Duration"
 local ALARM_DEFAULT_MAX_DURATION = 0x00F0
 local DEFAULT_WARNING_DURATION = 240
@@ -109,6 +110,9 @@ local info_changed = function (driver, device, event, args)
 end
 
 local function generate_event_from_zone_status(driver, device, zone_status, zigbee_message)
+   -- A newer zone status replaces a clear that is still pending. The timer is not cancelled, because
+   -- cancel_timer cannot stop a callback that is already queued on the device thread.
+   device:set_field(CLEAR_TIMER, nil)
    if zone_status:is_test_set() then
       if device:supports_capability(capabilities.temperatureAlarm) then
         device:emit_event(temperatureAlarm.temperatureAlarm.heat())
@@ -124,7 +128,11 @@ local function generate_event_from_zone_status(driver, device, zone_status, zigb
         device:emit_event(smokeDetector.smoke.detected())
       end
    else
-      device.thread:call_with_delay(6, function ()
+      local clear_timer
+      clear_timer = device.thread:call_with_delay(6, function ()
+        if device:get_field(CLEAR_TIMER) ~= clear_timer then
+          return
+        end
         if device:supports_capability(capabilities.temperatureAlarm) then
           device:emit_event(temperatureAlarm.temperatureAlarm.cleared())
         end
@@ -132,6 +140,7 @@ local function generate_event_from_zone_status(driver, device, zone_status, zigb
           device:emit_event(smokeDetector.smoke.clear())
         end
       end)
+      device:set_field(CLEAR_TIMER, clear_timer)
    end
 end
 
