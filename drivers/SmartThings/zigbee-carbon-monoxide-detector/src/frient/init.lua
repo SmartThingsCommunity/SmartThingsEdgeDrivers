@@ -31,6 +31,9 @@ local alarm_command = {
   SIREN = 1
 }
 
+local SIREN_STOP_TIMER = "sirenStopTimer"
+local ALARM_OFF_TIMER = "alarmOffTimer"
+
 local CONFIGURATIONS = {
   {
     cluster = CarbonMonoxideCluster.ID,
@@ -148,11 +151,14 @@ local function siren_alarm_siren_handler(driver, device, command)
 
   local warningDurationDelay = get_current_max_warning_duration(device)
 
-  device.thread:call_with_delay(warningDurationDelay, function() -- Send command to switch from siren to off in the app when the siren is done
-    if(device:get_field(ALARM_COMMAND) == alarm_command.SIREN) then
+  local stop_timer
+  stop_timer = device.thread:call_with_delay(warningDurationDelay, function() -- Send command to switch from siren to off in the app when the siren is done
+    -- The timer of an older siren command must not stop a newer alarm
+    if(device:get_field(ALARM_COMMAND) == alarm_command.SIREN and device:get_field(SIREN_STOP_TIMER) == stop_timer) then
       siren_switch_off_handler(driver, device, command)
     end
   end)
+  device:set_field(SIREN_STOP_TIMER, stop_timer)
 end
 
 local emit_alarm_event = function(device, cmd)
@@ -169,12 +175,18 @@ local default_response_handler = function(driver, device, zigbee_message)
   local alarm_ev = device:get_field(ALARM_COMMAND)
 
   if command == IASWD.server.commands.StartWarning.ID and is_success == Status.SUCCESS then
+    -- The off timer of an older alarm does nothing when it fires
+    device:set_field(ALARM_OFF_TIMER, nil)
     if alarm_ev ~= alarm_command.OFF then
       emit_alarm_event(device, alarm_ev)
       local lastDuration = get_current_max_warning_duration(device)
-      device.thread:call_with_delay(lastDuration, function(d)
-        device:emit_event(capabilities.alarm.alarm.off())
+      local off_timer
+      off_timer = device.thread:call_with_delay(lastDuration, function(d)
+        if device:get_field(ALARM_OFF_TIMER) == off_timer then
+          device:emit_event(capabilities.alarm.alarm.off())
+        end
       end)
+      device:set_field(ALARM_OFF_TIMER, off_timer)
     else
       emit_alarm_event(device,alarm_command.OFF)
     end

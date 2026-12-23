@@ -13,6 +13,7 @@ local WarningMode = IASWD.types.WarningMode
 local Strobe = IASWD.types.Strobe
 local capabilities = require "st.capabilities"
 local ALARM_COMMAND = "alarmCommand"
+local SIREN_STOP_TIMER = "sirenStopTimer"
 local DEFAULT_MAX_WARNING_DURATION = 1800
 local ALARM_STROBE_DUTY_CYCLE = 40
 
@@ -76,11 +77,14 @@ local function siren_alarm_siren_handler(alarm_cmd, WarningMode, Strobe, strobe_
 
     send_siren_command(device, WarningMode, sirenVolume_msg, warning_duration, Strobe, strobe_level)
 
-    device.thread:call_with_delay(warning_duration, function() -- Send command to switch from siren to off in the app when the siren is done
-      if(device:get_field(ALARM_COMMAND) ~= alarm_command.OFF) then
+    local stop_timer
+    stop_timer = device.thread:call_with_delay(warning_duration, function() -- Send command to switch from siren to off in the app when the siren is done
+      -- The timer of an older siren command must not stop a newer alarm
+      if(device:get_field(ALARM_COMMAND) ~= alarm_command.OFF and device:get_field(SIREN_STOP_TIMER) == stop_timer) then
         siren_switch_off_handler(driver, device, alarm_cmd)
       end
     end)
+    device:set_field(SIREN_STOP_TIMER, stop_timer)
   end
 end
 

@@ -1186,5 +1186,79 @@ test.register_coroutine_test(
         }
 )
 
+test.register_coroutine_test(
+        "The timer of an older siren command should not stop a newer alarm",
+        function()
+            set_new_firmware_and_defaults()
+            local function send_alarm_command(command)
+                test.socket.capability:__queue_receive({
+                    mock_device.id,
+                    { capability = "alarm", component = "main", command = command, args = {} }
+                })
+            end
+
+            test.timer.__create_and_queue_test_time_advance_timer(1, "oneshot")
+            test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+            send_alarm_command("siren")
+            test.wait_for_events()
+            test.mock_time.advance_time(1)
+            get_siren_commands_new_fw(WarningMode.BURGLAR,IaswdLevel.VERY_HIGH_LEVEL,ALARM_DURATION_TEST_VALUE)
+            test.wait_for_events()
+
+            test.mock_time.advance_time(1)
+            send_alarm_command("off")
+            get_siren_OFF_commands()
+            test.wait_for_events()
+
+            test.mock_time.advance_time(1)
+            test.timer.__create_and_queue_test_time_advance_timer(1, "oneshot")
+            test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+            send_alarm_command("siren")
+            test.wait_for_events()
+            test.mock_time.advance_time(1)
+            get_siren_commands_new_fw(WarningMode.BURGLAR,IaswdLevel.VERY_HIGH_LEVEL,ALARM_DURATION_TEST_VALUE)
+            test.wait_for_events()
+
+            -- The timer of the first command is due now, 2 seconds into the second alarm
+            test.mock_time.advance_time(1)
+            test.wait_for_events()
+
+            test.mock_time.advance_time(3)
+            get_siren_OFF_commands()
+            test.wait_for_events()
+        end,
+        {
+           min_api_version = 14
+        }
+)
+
+test.register_coroutine_test(
+        "The siren should not start when it is switched off before the start delay is over",
+        function()
+            set_new_firmware_and_defaults()
+            test.timer.__create_and_queue_test_time_advance_timer(1, "oneshot")
+            test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+            test.socket.capability:__queue_receive({
+                mock_device.id,
+                { capability = "alarm", component = "main", command = "siren", args = {} }
+            })
+            test.wait_for_events()
+            test.socket.capability:__queue_receive({
+                mock_device.id,
+                { capability = "alarm", component = "main", command = "off", args = {} }
+            })
+            get_siren_OFF_commands()
+            test.wait_for_events()
+
+            test.mock_time.advance_time(1)
+            test.wait_for_events()
+            test.mock_time.advance_time(4)
+            test.wait_for_events()
+        end,
+        {
+           min_api_version = 14
+        }
+)
+
 test.run_registered_tests()
 

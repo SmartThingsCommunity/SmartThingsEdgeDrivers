@@ -483,6 +483,92 @@ test.register_coroutine_test(
     })
 
 test.register_coroutine_test(
+	"The timer of an older siren command should not stop a newer alarm",
+	function()
+		mock_device.preferences.maxWarningDuration = 5
+
+		local function siren_command(command, warning_mode, siren_level)
+			test.socket.capability:__queue_receive({
+				mock_device.id,
+				{ capability = "alarm", component = "main", command = command, args = {} }
+			})
+			local configuration = IASWD.types.SirenConfiguration(0x00)
+			configuration:set_warning_mode(warning_mode)
+			configuration:set_siren_level(siren_level)
+			return IASWD.server.commands.StartWarning(
+				mock_device,
+				configuration,
+				data_types.Uint16(5),
+				data_types.Uint8(0x00),
+				data_types.Enum8(0x00)
+			)
+		end
+
+		test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+		test.socket.zigbee:__expect_send({ mock_device.id, siren_command("siren", 0x01, 0x01) })
+		test.wait_for_events()
+
+		test.mock_time.advance_time(1)
+		local stop = siren_command("off", 0x00, 0x00)
+		test.socket.zigbee:__expect_send({ mock_device.id, stop })
+		test.wait_for_events()
+
+		test.mock_time.advance_time(2)
+		test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+		test.socket.zigbee:__expect_send({ mock_device.id, siren_command("siren", 0x01, 0x01) })
+		test.wait_for_events()
+
+		-- The timer of the first command is due now, 2 seconds into the second alarm
+		test.mock_time.advance_time(2)
+		test.wait_for_events()
+
+		test.mock_time.advance_time(3)
+		test.socket.zigbee:__expect_send({ mock_device.id, stop })
+		test.wait_for_events()
+	end,
+	{
+		min_api_version = 17
+	}
+)
+
+test.register_coroutine_test(
+	"The off timer of an older alarm should not show a newer alarm as off",
+	function()
+		mock_device.preferences.maxWarningDuration = 5
+		mock_device:set_field(ALARM_COMMAND, 1, { persist = true })
+
+		local function receive_default_response()
+			test.timer.__create_and_queue_test_time_advance_timer(5, "oneshot")
+			test.socket.zigbee:__queue_receive({
+				mock_device.id,
+				build_default_response_msg(IASWD.ID, IASWD.server.commands.StartWarning.ID, Status.SUCCESS, SMOKE_ENDPOINT)
+			})
+			test.socket.capability:__expect_send(
+				mock_device:generate_test_message("main", alarm.alarm.siren())
+			)
+			test.wait_for_events()
+		end
+
+		receive_default_response()
+		test.mock_time.advance_time(3)
+		receive_default_response()
+
+		-- The first timer is due now, 2 seconds into the second alarm
+		test.mock_time.advance_time(2)
+		test.wait_for_events()
+
+		test.mock_time.advance_time(3)
+		test.socket.capability:__expect_send(
+			mock_device:generate_test_message("main", alarm.alarm.off())
+		)
+		test.wait_for_events()
+	end,
+	{
+		min_api_version = 17
+	}
+)
+
+test.register_coroutine_test(
 	"Default response to StartWarning should emit alarm events",
 	function()
 		mock_device.preferences.maxWarningDuration = 2
