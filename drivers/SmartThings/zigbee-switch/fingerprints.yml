@@ -1110,6 +1110,11 @@ zigbeeManufacturer:
     manufacturer: Third Reality, Inc
     model: 3RSP02028BZ
     deviceProfileName: switch-power-energy
+  - id: Third Reality/3RSP02064Z # not WWST-certified
+    deviceLabel: ThirdReality Plug
+    manufacturer: Third Reality, Inc
+    model: 3RSP02064Z
+    deviceProfileName: switch-power-energy
   - id: "DAWON_DNS/PM-S140-ZB"
     deviceLabel: Dawon Switch
     manufacturer: DAWON_DNS
